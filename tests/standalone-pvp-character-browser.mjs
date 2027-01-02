@@ -4,9 +4,10 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {existsSync} from 'node:fs';
 import {chromium} from 'playwright';
+import {createPkArena} from '../server/pk-arena.mjs';
 import {createPartyServer} from '../server/party-server.mjs';
 const root=new URL('../',import.meta.url),results=new URL('../test-results/pvp-character/',import.meta.url);await mkdir(results,{recursive:true});
-let time=Date.now();const app=createPartyServer({now:()=>time,rateNow:Date.now}),base=await app.listen();
+let time=Date.now();const app=createPartyServer({pkArena:createPkArena(),now:()=>time,rateNow:Date.now}),base=await app.listen();
 const server=spawn('python3',['serve_local.py','--no-browser','--port','0','--party-server',base],{cwd:fileURLToPath(root)});
 const url=await new Promise((resolve,reject)=>{let output='';server.stdout.on('data',d=>{output+=d;const m=output.match(/http:\/\/127\.0\.0\.1:\d+\//);if(m)resolve(m[0]);});server.once('error',reject);});
 const main=await readFile(new URL('../ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js',import.meta.url),'utf8');
@@ -25,17 +26,26 @@ try{
  const chrome=process.env.CHROME_PATH??'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
  browser=await chromium.launch({...(existsSync(chrome)?{executablePath:chrome}:{}),headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
  for(let index=0;index<count;index++){
-  const context=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block'}),page=await context.newPage();page.on('pageerror',e=>{report.errors.push(e.stack);console.error(e.stack);});
+  const context=await browser.newContext({locale:'zh-TW',viewport:{width:1280,height:900},serviceWorkers:'block'}),page=await context.newPage();page.on('pageerror',e=>{report.errors.push(e.stack);console.error(e.stack);});
   await page.route('**/build/main-B5fPZH1M.js',r=>r.fulfill({contentType:'text/javascript',body:main+hook}));await page.route('**/standalone-town-network.js',r=>r.fulfill({contentType:'text/javascript',body:fixture}));
   await page.route('**/assets/**',async route=>{const relative=decodeURIComponent(new URL(route.request().url()).pathname.split('/assets/')[1]??'');if(!relative||relative.split('/').includes('..'))return route.abort();const path=new URL('../ro-survivors-frontend-2026-12-02/assets/'+relative,import.meta.url);try{if(!assets.has(path.href))assets.set(path.href,await readFile(path));await route.fulfill({body:assets.get(path.href),contentType:({png:'image/png',json:'application/json',mp3:'audio/mpeg',woff2:'font/woff2'})[relative.split('.').at(-1)]??'application/octet-stream'});}catch{await route.continue();}});
   await page.goto(url,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__characterPvp&&!document.querySelector('#sp-play').disabled,null,{timeout:120000});await page.locator('#sp-play').click();await page.locator('#charselect:not(.hidden)').waitFor();await page.evaluate(index=>window.__characterPvp.make(index),index);
   const original=await page.evaluate(()=>window.__characterPvp.character());await page.locator('#btn-town').click();await page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:30000});await page.locator('#loading').waitFor({state:'hidden',timeout:120000});await page.locator('#town-party').click();
-  assert.equal(await page.locator('[name="party-pvp-rules"][value="fair"]').count(),0);
+  assert.equal(await page.locator('#npc-dialog [data-party-action^="create-pvp"]').count(),0);
   assert.equal(await page.locator('#town-pvp-build').count(),0);
   assert.equal(await page.evaluate(()=>['btn-pvp-build','cp-pvp-build','lobby-pvp-build','pause-pvp-build'].every(id=>getComputedStyle(document.getElementById(id)).display==='none')),true);
   if(uiOnly){people.push({page,context,original});break;}
   if(!quick){
-   if(index===0){await page.setViewportSize({width:390,height:844});await page.screenshot({path:fileURLToPath(new URL('selector-'+report.format+'.png',results)),animations:'disabled'});await page.setViewportSize({width:1280,height:900});await page.locator(`[data-party-action="${duel?'create-pvp-1v1':'create-pvp'}"]`).click();}
+   if(index===0){
+    await page.locator('[data-party-action="close"]').click();
+    await page.locator('[data-town-service="pk-arena"]').click();
+    await page.locator('#pka-entry[open]').waitFor();
+    assert.deepEqual(await page.locator('[data-pka-rush]:enabled').allTextContents(),['1v1 送怪戰','2v2 送怪戰']);
+    assert.equal(await page.locator('#pka-entry-rules').count(),0);
+    await page.setViewportSize({width:390,height:844});await page.screenshot({path:fileURLToPath(new URL('selector-'+report.format+'.png',results)),animations:'disabled'});await page.locator(`[data-pka-rush="${duel?1:2}"]`).click();
+    assert.equal(await page.locator('#pka-entry').isVisible(),false);
+    await page.setViewportSize({width:1280,height:900});
+   }
    else{const code=[...app.rooms.keys()][0];await page.locator('.party-more summary').click();await page.locator('#party-room-code').fill(code);await page.locator('[data-party-action="join"]').click();}
    await page.locator('.party-members').waitFor();
    if(index===0){

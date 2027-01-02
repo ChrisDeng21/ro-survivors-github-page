@@ -1715,6 +1715,8 @@ export default {
   "這個目的地最多 3 人。請改選大型遠征，或先將隊伍減至 3 人。": "Este destino aceita até 3 jogadores. Escolha uma grande expedição ou reduza o grupo.",
   "還有隊友在戰場上，等所有人回來並準備後再出發。": "Ainda há aliados em combate. Espere todos voltarem e confirmarem.",
   "PK 場": "Arena PK",
+  "在獸人村對戰。從「組隊」輸入六碼房號加入。": "Lute na Vila dos Orcs. Outros jogadores podem entrar com o código de seis caracteres em “Grupo”.",
+  "請先離開目前的隊伍再建立送怪戰房間。": "Saia do seu grupo antes de criar uma sala de envio de monstros.",
   "PK 場管理員": "Gerente da Arena PK",
   "與 PK 場管理員交談": "Falar com o Gerente da Arena PK",
   "PK 場暫時無法載入，請檢查網路後再試。": "Não foi possível carregar a Arena PK. Confira a conexão e tente de novo.",

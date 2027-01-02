@@ -1795,6 +1795,8 @@ export default {
   "讓你的角色一起守住營地。": "Tus personajes defienden juntos el campamento.",
   "護送時間已到": "Se acabó el tiempo de escolta",
   "PK 場": "Arena PK",
+  "在獸人村對戰。從「組隊」輸入六碼房號加入。": "Combate en la Aldea Orca. Los demás pueden unirse con el código de seis caracteres en «Grupo».",
+  "請先離開目前的隊伍再建立送怪戰房間。": "Sal de tu grupo antes de crear una sala de envío de monstruos.",
   "PK 場管理員": "Encargado de la Arena PK",
   "與 PK 場管理員交談": "Hablar con el encargado de la Arena PK",
   "PK 場暫時無法載入，請檢查網路後再試。": "No se puede cargar la Arena PK ahora. Revisa la conexión e inténtalo de nuevo.",

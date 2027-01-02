@@ -1,6 +1,6 @@
 import { uiText } from "./standalone-ui-text.js";
 import {isDuel,DUEL_UI_ENABLED} from "./standalone-duel-protocol.js";
-import {PVP_TRIP,pvpFormat,pvpRules,pvpRulesName,pvpCharacterBattle,PVP_FAIR_UI_ENABLED,PVP_MAP_NAME} from "./standalone-pvp-protocol.js";
+import {PVP_TRIP,PVP_TEAM_SIZES,pvpFormat,pvpRules,pvpRulesName,pvpCharacterBattle,PVP_FAIR_UI_ENABLED,PVP_MAP_NAME} from "./standalone-pvp-protocol.js";
 import {openParty, partyErrorText, partyServerURL, savedParty, loadPartyConfig, subscribeBattleCount} from "./standalone-party-client.js";
 import {raidTankOption} from "./standalone-raid-menu.js";
 import {partyStageAllowed, PARTY_WORLD_BOSS_STAGE, isRaidStage, PARTY_LIMIT, RAID_LIMIT, partyOverTrip, PARTY_DEFAULT_TRIP, PARTY_SHARED_BOSS_TRIP, PARTY_PK_ARENA_STAGE, partyHuntTrip, partyDecider, partyRoomLimit, partyRoomMinimum} from "./standalone-party-protocol.js";
@@ -427,7 +427,6 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     if(destroyed||!opened||confirming)return;
     const focus=optionsRoot()?.querySelector(":focus")?.dataset.partyAction;
     const removeFocus=dialogRoot()?.querySelector("[data-party-remove]:focus")?.dataset.partyRemove;
-    const ruleFocus=dialogRoot()?.querySelector('[name="party-pvp-rules"]:focus')?.value;
     // The PK arena never touches a saved run.
     const run=room?.mode==="pvp"||room?.trip?.stage===PARTY_PK_ARENA_STAGE?null:pending();
     const joining=!room&&(invited||more);
@@ -450,7 +449,6 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
       html=`<div class="standalone-party"><p>${intro}</p>${help}${entry}
         ${run?pendingBox(run):""}${notice?`<p class="party-note" role="status">${escape(notice)}</p>`:""}
         ${busy?`<p role="status">${uiText("正在連線…")}</p>`:""}${error?`<p class="error" role="alert">${escape(error)}</p>`:""}</div>`;
-      if(!joining&&PVP_FAIR_UI_ENABLED)html+=`<fieldset class="party-pvp-rules"><legend>${uiText("PVP 規則")}</legend><div>${["fair","character"].map(value=>`<label><input type="radio" name="party-pvp-rules" value="${value}"${selectedPvpRules===value?" checked":""}${busy?" disabled":""}>${uiText(pvpRulesName({pvpRules:value}))}</label>`).join("")}</div><p class="party-note">${selectedPvpRules==="character"?uiText("帶入目前角色的等級、裝備、精煉、卡片、技能、寵物與帳號加成；出發時鎖定本場配置。"):uiText("統一提供 Lv 99 屬性點與滿額技能點，自行配置。")}</p></fieldset>`;
       const create={label:uiText("建立隊伍"),primary:true,key:"create",row:"main",run:()=>enter(false)};
       const join={label:invited?uiText("接受邀請並加入"):uiText("加入隊伍"),primary:true,key:"join",row:"main",run:()=>enter(true)};
       buttons=joining?[join]:[
@@ -459,8 +457,6 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
           closeDialog();onQuick(()=>{if(!destroyed&&!starting&&!room){opened=true;render();}});
         }}]:[],
         ...DUEL_UI_ENABLED?[{label:uiText("建立 1v1 決鬥"),key:"create-duel",row:"pvp",run:()=>enter(false,PVP_TRIP,"pvp",1,false,"duel")}]:[],
-        {label:uiText("{0}v{1} 送怪戰",1,1),key:"create-pvp-1v1",row:"pvp",run:()=>enter(false,PVP_TRIP,"pvp",1)},
-        {label:uiText("{0}v{1} 送怪戰",2,2),key:"create-pvp",row:"pvp",run:()=>enter(false,PVP_TRIP,"pvp",2)},
       ];
       buttons.push({label:uiText("返回南門"),key:"close",row:"quiet",run:()=>{more=false;if(invited){invited=false;code="";}error="";closeDialog();}});
     }else{
@@ -506,11 +502,10 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
         {label:uiText("離開隊伍"),key:"leave",row:"quiet",run:leaveParty},{label:uiText("返回南門"),key:"close",row:"quiet",run:closeDialog}];
     }
     if(!quickPending&&!room?.quickQueue&&!joining&&(!room||room.phase==="lobby"&&!room.warWaiting&&room.leader===client?.me&&room.members.length<=2)){
-      buttons.push({label:uiText("快速對戰"),key:"quick-pvp",row:!room&&!DUEL_UI_ENABLED?"pvp":room?.mode==="pvp"?"quick":"sub",run:chooseQuickPvp});
+      buttons.push({label:uiText("快速對戰"),key:"quick-pvp",row:room?.mode==="pvp"?"quick":"sub",run:chooseQuickPvp});
     }
     if(!joining&&PVP_FAIR_UI_ENABLED&&pvpBuild&&(room||selectedPvpRules==="fair")&&!pvpCharacterBattle(room)&&!buttons.some(button=>button.key==="build"))buttons.push({label:uiText("PVP 屬性／技能配點"),key:"build",row:"build",run:editPvpBuild});
     showDialog(quickPending||room?.quickQueue?uiText("快速對戰"):isDuel(room)?uiText("1v1 決鬥"):room?.mode==="pvp"?`${pvpFormat(room)} ${uiText(pvpRulesName(room))}`:uiText("組隊"),html,buttons);
-    for(const radio of dialogRoot()?.querySelectorAll('[name="party-pvp-rules"]')??[])radio.onchange=()=>{if(!busy){selectedPvpRules=radio.value;render();}};
     const tank=dialogRoot()?.querySelector("[data-raid-tank]");
     if(tank)tank.onchange=()=>{raidTank=tank.checked;};
     const input=dialogRoot()?.querySelector("#party-room-code");
@@ -549,7 +544,6 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     for(const kind of ["main","quick","pvp","build","sub","quiet"])if(rows.has(kind))options.appendChild(rows.get(kind));
     const refocus=focus&&options?.querySelector(`[data-party-action="${focus}"]`);
     if(refocus&&!refocus.disabled)refocus.focus();
-    if(ruleFocus)dialogRoot()?.querySelector(`[name="party-pvp-rules"][value="${ruleFocus}"]`)?.focus();
   }
   window.addEventListener("hashchange",receiveInvitation);receiveInvitation();
   const stopCounting = subscribeBattleCount(config.serverUrl,onBattleCount,globalThis.EventSource,onWarNotice);
@@ -579,6 +573,13 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     open(){if(destroyed||challengeLocked)return;opened=true;render();},
     toggleReady,rejoin,depart,pickTrip:()=>pickTrip(false),
     configurePvp:editPvpBuild,
+    createMonsterRush(teamSize,rules){
+      if(!PVP_TEAM_SIZES.includes(teamSize)||client||room||api.busy)return false;
+      selectedPvpRules=PVP_FAIR_UI_ENABLED&&rules==="fair"?"fair":"character";
+      opened=true;more=false;invited=false;
+      void enter(false,PVP_TRIP,"pvp",teamSize);
+      return true;
+    },
     quickPvp:chooseQuickPvp,
     chooseChallenge,
     // The party window's 退出: leaves and, if the menu is open, shows it without a party.

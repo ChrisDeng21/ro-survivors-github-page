@@ -2,6 +2,7 @@
 import { enterBattle, leaveBattle, battleMessage } from "../../standalone-battle-entry.js";
 import { uiText } from "../../standalone-ui-text.js";
 import { PARTY_PK_ARENA_STAGE, validatePartyTrip } from "../../standalone-party-protocol.js";
+import { PVP_FAIR_UI_ENABLED, PVP_TEAM_SIZES, pvpRulesName } from "../../standalone-pvp-protocol.js";
 import { PK_CAP, PK_LEVEL_NAMES, PK_MAP, PK_TEAM_CAP, pkLevel, pkTag } from "./protocol.js";
 import { savedChoice, savedRoom, saveRoom } from "./picks.js";
 import { mountArena } from "./arena.js";
@@ -53,6 +54,13 @@ function build() {
   const node = openable("pka-entry", `
     <header class="ro-title"><strong id="pka-entry-title">${uiText("PK 場")}</strong><button type="button" id="pka-entry-close" aria-label="${uiText("關閉")}">×</button></header>
     <form method="dialog">
+      <section id="pka-entry-rush">
+        ${PVP_FAIR_UI_ENABLED ? `<label>${uiText("PVP 規則")} <select id="pka-entry-rules">${["fair", "character"].map(pvpRules => `<option value="${pvpRules}">${uiText(pvpRulesName({ pvpRules }))}</option>`).join("")}</select></label>` : ""}
+        <div class="pka-actions">
+          ${PVP_TEAM_SIZES.map(size => `<button type="button" class="ro-btn" data-pka-rush="${size}">${uiText("{0}v{1} 送怪戰", size, size)}</button>`).join("")}
+        </div>
+        <p id="pka-entry-rush-help" class="pka-help"></p>
+      </section>
       <p id="pka-entry-status" role="status"></p>
       <div id="pka-entry-crowds" role="group" aria-label="${uiText("公開場各級人數")}">${PK_LEVEL_NAMES.map(name => `<div><span>${uiText(name)}</span><b>–</b></div>`).join("")}</div>
       <p id="pka-entry-level"></p>
@@ -98,6 +106,22 @@ export function openPanel(context) {
   const party = context.party(), signs = !party || party.leader && party.members <= PK_TEAM_CAP;
   get("code").value = party?.trip?.stage === PARTY_PK_ARENA_STAGE ? party.trip.code ?? "" : savedRoom(); get("code").disabled = !signs;
   get("team").textContent = teamText(party);
+
+  // Monster Rush uses party rooms, independent of the public arena's hours and code.
+  const rushHelp = get("rush-help"), rushButtons = dialog.querySelectorAll("[data-pka-rush]");
+  function updateRush() {
+    const available = !!context.createMonsterRush;
+    rushHelp.textContent = available ? uiText("在獸人村對戰。從「組隊」輸入六碼房號加入。") : uiText("請先離開目前的隊伍再建立送怪戰房間。");
+    for (const button of rushButtons) button.disabled = !available;
+  }
+  for (const button of rushButtons) {
+    button.onclick = () => {
+      if (context.createMonsterRush?.(Number(button.dataset.pkaRush), get("rules")?.value)) dialog.close();
+      else if (!context.createMonsterRush) updateRush();
+      else rushHelp.textContent = uiText("正在處理組隊或出發，請稍候再試。");
+    };
+  }
+
   const level = pkLevel(hero?.gearScore ?? 0);
   get("level").textContent = party ? uiText("你的戰力（裝備分數）{0}，隊伍進公開場時，依戰力最高的隊員分級。", hero?.gearScore ?? 0)
     : uiText("你的戰力（裝備分數）{0}，公開場會進「{1}」，不會遇到其他級別的人。", hero?.gearScore ?? 0, uiText(PK_LEVEL_NAMES[level]));
@@ -111,6 +135,7 @@ export function openPanel(context) {
   let server = null, open = null, timer = null;
   // Closed: only a room code leads in now. A party may already choose where it goes later.
   const ready = () => {
+    updateRush();
     const shut = open === null || !signs, wait = !open && !get("code").value.trim();
     get("pick").disabled = get("last").disabled = shut || wait; get("party").disabled = shut;
   };

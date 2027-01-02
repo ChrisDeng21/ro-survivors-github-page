@@ -160,7 +160,9 @@ try {
   const prompt = await openNpc(a); await a.shot("npc"); await prompt.click();
   const status = a.page.locator("#pka-entry-status"), pick = a.page.locator("#pka-entry-pick");
   await status.filter({ hasText: "公開場今晚 20:30 開放。填房號現在就能進場" }).waitFor(); assert.match(await a.page.locator("#pka-entry-hours").innerText(), /20:30–23:00/);
-  assert.equal(await pick.isDisabled(), true); await a.shot("entry-closed");
+  assert.equal(await pick.isDisabled(), true);
+  assert.deepEqual(await a.page.locator("#pka-entry [data-pka-rush]:enabled").allTextContents(), ["1v1 送怪戰", "2v2 送怪戰"], "Monster Rush is independent of public arena hours");
+  await a.shot("entry-closed");
   await a.page.locator("#pka-entry-code").fill("ROOM"); assert.equal(await pick.isDisabled(), false, "a room code works all day");
   await a.page.locator("#pka-entry-code").fill(""); assert.equal(await pick.isDisabled(), true);
   pkClock = () => (24 + 20 - 8) * 36e5 + (30 * 60 + 5) * 1000; // The window notices by itself.
@@ -238,9 +240,11 @@ try {
   for (const player of [a, d]) { await partyButton(player, "close").click(); await player.page.locator("#npc-dialog").waitFor({ state: "hidden" }); }
   await (await openNpc(d)).click(); await d.page.locator("#pka-entry-status").filter({ hasText: "開放中" }).waitFor();
   assert.match(await d.page.locator("#pka-entry-team").innerText(), /由隊長來這裡報名/); assert.equal(await d.page.locator("#pka-entry-party").isDisabled(), true);
+  assert.equal(await d.page.locator("[data-pka-rush]:disabled").count(), 2, "a member cannot replace the party with a new PvP room");
   await d.shot("entry-member"); await d.page.locator("#pka-entry-close").click();
   await (await openNpc(a)).click(); await a.page.locator("#pka-entry-party:not(:disabled)").waitFor();
   assert.equal(await a.page.locator("#pka-entry-pick").isVisible(), false, "the party is not left behind by accident");
+  assert.equal(await a.page.locator("[data-pka-rush]:disabled").count(), 2, "a leader cannot replace the party either");
   await a.page.locator("#pka-entry-code").fill("test 1"); await a.shot("entry-leader"); await a.page.locator("#pka-entry-party").click();
   await a.page.locator(".standalone-party .party-trip-text").filter({ hasText: "房號 TEST 1" }).waitFor();
   await partyWindow(d); await d.page.locator(".standalone-party .party-trip-text").filter({ hasText: /PK 場[\s\S]*房號 TEST 1/ }).waitFor();

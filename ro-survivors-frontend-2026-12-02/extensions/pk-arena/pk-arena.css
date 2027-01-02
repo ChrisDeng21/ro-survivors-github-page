@@ -6,6 +6,8 @@
 #pka-entry-close { width: 40px; height: 40px; border: 0; background: none; color: inherit; font-size: 24px; cursor: pointer; }
 .pka-window form { padding: 14px 18px 18px; }
 .pka-window p { margin: 0 0 10px; }
+#pka-entry-rush { margin-bottom: 12px; border-bottom: 1px solid #c3d1e6; }
+#pka-entry-rush select { margin-bottom: 8px; }
 #pka-entry-status { font-weight: 700; color: #2f4e85; }
 #pka-entry-crowds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 8px; }
 #pka-entry-crowds div { padding: 6px 4px; border: 2px solid #c3d1e6; border-radius: 8px; background: #fff; text-align: center; line-height: 1.35; }

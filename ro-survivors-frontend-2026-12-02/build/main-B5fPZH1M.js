@@ -11086,6 +11086,10 @@ function modNpcContext(characterId, back, solo, getParty) {
       const party=getParty?.(), room=party?.room;
       return room && room.mode!=="pvp" ? Object.freeze({leader:room.leader===party.me, members:room.members.length, trip:room.trip, setTrip:trip => party.setTrip(trip)}) : null;
     },
+    get createMonsterRush() {
+      const party=getParty?.();
+      return party && !party.room ? party.createMonsterRush : null;
+    },
     character:() => {const hero=st(characterId);return hero && Object.freeze({id:hero.id, name:hero.name, look:Yf(hero), gearScore:Math.round(hl(hero))});},
     showDialog:qe,
     launchScene:options => launchModScene(characterId, back, options),

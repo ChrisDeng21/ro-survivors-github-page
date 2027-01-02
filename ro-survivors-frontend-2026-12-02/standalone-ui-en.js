@@ -1572,6 +1572,8 @@ export default {
   "這一格無法部署。": "That tile is taken.",
   "範圍內沒有敵人。": "No enemy in range.",
   "PK 場": "PK Arena",
+  "在獸人村對戰。從「組隊」輸入六碼房號加入。": "Fight in Orc Village. Other players can enter the six-character room code under “Party” to join.",
+  "請先離開目前的隊伍再建立送怪戰房間。": "Leave your current party before creating a Monster Rush room.",
   "PK 場管理員": "PK Arena Manager",
   "與 PK 場管理員交談": "Talk to the PK Arena Manager",
   "PK 場暫時無法載入，請檢查網路後再試。": "The PK Arena can't be loaded right now. Check your connection and try again.",
