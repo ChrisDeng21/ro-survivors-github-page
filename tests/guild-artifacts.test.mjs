@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import vm from "node:vm";
+import {PNG} from "pngjs";
+import {walkingAnkles} from "../ro-survivors-frontend-2026-12-02/standalone-guild-ankles.js";
 import {createGuildRental, applyGuildAttributes, applyGuildBoots, guildTownEquip, refreshGuildArtifact,
   setGuildArtifact} from "../ro-survivors-frontend-2026-12-02/standalone-guild-artifacts.js";
 import {canHoldGuildHammer, syncGuildOutfit} from "../ro-survivors-frontend-2026-12-02/standalone-guild-wearables.js";
@@ -16,9 +18,54 @@ test("Sleipnir uses original palette slots to protect mounts and clothing across
   assert.deepEqual(mask("knight_peco_f"),[228,3]);
   assert.deepEqual(mask("lord_knight_peco_m"),[228,3]);
   assert.deepEqual(mask("crusader_f"),[64,0]);
+  assert.deepEqual(mask("wizard_m"),[160,0]);
   assert.deepEqual(mask("wizard_f"),[160,0]);
   assert.equal(bootMask("parts/body_thief_m.json",{data}),undefined);
   assert.equal(bootMask("parts/equip/sh_knight_peco_f.json",{data}),undefined);
+});
+
+test("Sleipnir walk clasps stay on the indexed body through each eight-step loop",()=>{
+  const assets=new URL("../ro-survivors-frontend-2026-12-02/assets/",import.meta.url);
+  const {characters}=JSON.parse(readFileSync(new URL("manifest.json",assets)));
+  // The rider sheets use separate anchors. A concealed ankle skips the whole
+  // direction, including the opposite view for mirrored poses.
+  const hidden={
+    mage_m:[0,1,2,3,4], wizard_m:[4], wizard_f:[2,3,4], high_wizard_m:[2,3,4],
+    crusader_m:[3,4], crusader_f:[3,4], paladin_m:[3,4], paladin_f:[3,4],
+    sage_m:[4], sage_f:[4], priest_f:[4], assassin_m:[4], high_priest_m:[4],
+    professor_f:[4], high_priest_f:[4], stalker_f:[4],
+  };
+  for (const [job,variants] of Object.entries(characters.bodies)) {
+    if (job.endsWith("_peco")) continue;
+    for (const [gender,{json}] of Object.entries(variants)) {
+      const key=job+"_"+gender;
+      const {frames,actions}=JSON.parse(readFileSync(new URL(json,assets)));
+      const sheet=PNG.sync.read(readFileSync(new URL(json.replace(/\.json$/,".png"),assets)));
+      const mask=bootMask(json,sheet);
+      assert.equal(actions.walk.dirs.length,8);
+      for (const [dir,steps] of actions.walk.dirs.entries()) {
+        assert.equal(steps.length,8);
+        const facing=Math.min(dir,8-dir);
+        const sides=hidden[key]?.includes(facing)?[]:
+          facing===0 || facing===4 ? [-1,1] : [dir>4?-1:1];
+        const cycle=steps.map((_,i)=>walkingAnkles(job,gender,dir,i) ?? []);
+        for (const [i,[id]] of steps.entries()) {
+          const at=key+" direction "+dir+" step "+(i+1);
+          const [u,v,w,h,ox,oy]=frames[id];
+          assert.deepEqual(cycle[i].map(p=>p[2]),sides,at);
+          for (const [j,[x,y,side]] of cycle[i].entries()) {
+            assert.ok(x+ox>=0 && x+ox<w && y+oy>=0 && y+oy<h,at);
+            const pixel=(v+y+oy)*sheet.width+u+x+ox;
+            assert.equal(sheet.data[4*pixel+3],255,at+" on body");
+            if (mask) assert.ok(mask[pixel>>3] & (1<<(pixel&7)),at+" on boot");
+            const [nx,ny]=cycle[(i+1)%8][j];
+            assert.ok(Math.abs(nx-x)<=9 && Math.abs(ny-y)<=9,at+" continuity");
+            if (dir>4) assert.deepEqual(walkingAnkles(job,gender,facing,i),[[-1-x,y,-side]],at);
+          }
+        }
+      }
+    }
+  }
 });
 
 const server = Date.UTC(2026,0,1);

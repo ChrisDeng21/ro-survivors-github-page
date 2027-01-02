@@ -1,3 +1,5 @@
+import { walkingAnkles } from "./standalone-guild-ankles.js";
+
 // A costume owns only the layers passed to the renderer. The character's real
 // equipment, original animation clock, hit timing and rental stats stay intact.
 const hammerJobs = new Set([
@@ -300,7 +302,7 @@ const feathers = [
 ];
 const clasp = ["  kk  "," bgck ","kgutbk","kctvbk"," bgbk ","  kk  "];
 // Left cuff, right cuff and split between feet for the base male swordsman.
-// Only stationary poses specify anchors here. Walks use the shared gait.
+// Only stationary poses specify anchors here. Walks use per-step ankle positions.
 const swordsmanBoots = {
   0: [-14,-9,0,[-9,-11,-1],[11,-2,1]],
   1: [-15,-9,-3,[5,-2,1]],
@@ -543,83 +545,6 @@ function anklesCovered(job,gender,{action,dir,step}) {
   return false;
 }
 
-// Track one ankle through the whole eight-frame cycle. The nearer leg
-// crosses the other in profile, so sorting the heels by x or y swaps feet.
-// X values are body-relative for the three left-facing views (1, 2, 3).
-const diagonalHeight = [8,8,9,11,10,8,7,7];
-const strideX = [
-  [8,13,15,13,8,3,0,3],
-  [2,9,13,10,3,-4,-8,-5],
-  [-1,4,7,5,0,-5,-9,-6],
-];
-const oppositeLead = new Set([
-  "priest_m","high_priest_m","assassin_m","assassin_f","assassin_cross_f","assassin_cross_m",
-  "blacksmith_f","whitesmith_f","gunslinger_f","gunslinger_m","taekwon_f","star_gladiator_f",
-]);
-// Some sheets start mid-stride or have a different reach. Unspecified
-// directions share the regular gait.
-const dancerStride = [
-  [10,6,2,1,3,7,12,15],
-  [-10,-4,3,11,14,5,-4,-10],
-  [2,5,10,14,7,-2,-9,-5],
-];
-const specialStride = {
-  lord_knight_f:[[12,15,17,15,11,6,3,6]],
-  knight_f:[[3,6,12,16,15,10,5,2],null,[1,-5,-9,-5,0,5,8,6]],
-  merchant_m:[[6,2,0,6,12,14,8,5],[12,10,3,-4,-8,-6,1,7],[-8,-7,-1,5,8,5,0,-5]],
-  merchant_f:[[11,13,11,5,2,0,3,8],[9,12,9,3,-4,-7,-3,2],[4,7,4,0,-5,-9,-5,0]],
-  wizard_f:[[-2,2,5,6,0,-5,-8,-5]],
-  wizard_m:[null,null,[-5,-2,1,0,-6,-12,-16,-12]],
-  high_wizard_m:[[2,4,6,7,5,0,-4,-1],[-4,4,10,4,-1,-6,-12,-9]],
-  bard_f:dancerStride, gypsy_f:dancerStride,
-  whitesmith_f:[[1,1,2,6,11,15,13,8]],
-  assassin_cross_f:[null,null,strideX[2]], assassin_f:[null,null,strideX[2]],
-  priest_m:[null,null,strideX[2]], high_priest_m:[null,null,strideX[2]],
-  professor_f:[null,[2,8,12,7,2,-4,-8,-5]],
-  ninja_m:[null,null,[-3,3,7,4,-2,-8,-13,-9]],
-};
-
-function fitWalkingAnchors(anchors,job,gender,{dir,step},f,boot) {
-  const key = job+"_"+gender;
-  // Only alternating tips of the boots show under these back-facing hems.
-  if (dir === 4 && (key === "professor_f" || key === "high_priest_f" || key === "stalker_f")) return;
-
-  const base = f.h-f.oy-1;
-  // Fit the clasp locally to the shoe, preserving the same leg and the
-  // same number of wings even as the two silhouettes merge.
-  function draw(x,y,side) {
-    let best = Infinity, ax = x, ay = y;
-    for (let dx=-5; dx<=5; dx++) {
-      const i = x+dx*side;
-      for (let j=y-7; j<=y+7; j++) {
-        if (!boot(i+f.ox,j+f.oy)) continue;
-        const score = 2*dx*dx + (j-y)**2;
-        if (score < best) { best = score; ax = i; ay = j; }
-      }
-    }
-    if (best < Infinity) anchors.push([ax,ay,side]);
-  }
-  if (dir === 0 || dir === 4) {
-    const narrow = key === "bard_f" || key === "gypsy_f";
-    for (const side of [-1,1]) {
-      let sole = base-12;
-      for (let x=3; x<=11; x++) {
-        for (let y=base; y>sole; y--) {
-          if (boot(f.ox+side*x,f.oy+y)) { sole = y; break; }
-        }
-      }
-      draw((narrow ? 6 : 8)*side,Math.min(1,Math.max(-7,sole-8)),side);
-    }
-    return;
-  }
-  const face = Math.min(dir,8-dir)-1;
-  const phase = oppositeLead.has(key) ? (step+4)%8 : step;
-  const x = specialStride[key]?.[face]?.[step] ?? strideX[face][phase];
-  const height = face === 0 && key !== "wizard_f" ? diagonalHeight[phase] : 8;
-  const y = Math.max(-9,base-height);
-  draw(dir > 4 ? -1-x : x,y,dir > 4 ? -1 : 1);
-}
-
 // Female wizard walk, in body coordinates [left top, right top, split x].
 // Only palette slots in the boot mask below the cuff can be recolored.
 const wizardCuffs = [
@@ -750,8 +675,7 @@ function fitBoots(c,body,x,y,id,pose,job,gender) {
   c.putImageData(image,x,y);
   if (walking) {
     if (covered) return;
-    fitWalkingAnchors(anchors,job,gender,pose,f,(i,j)=>i>=0 && i<w && j>=0 && j<h && boot(i,j));
-    return anchors;
+    return walkingAnkles(job,gender,dir,pose.step);
   }
   for (const point of anchors) wing(c,...point);
 }

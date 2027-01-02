@@ -999,7 +999,12 @@ export async function verifyGuilds({url,device,alice,bob,novice,newcomer,recruit
           }
         }
         for (const job of ["wizard","knight","priest"]) {
-          const {idleSides,walks}=await boots(job,"m");
+          const {idleSides,walks,walkPoints}=await boots(job,"m");
+          if (job==="wizard") {
+            // On the third stride the robe trim used to attract the clasp.
+            assert.deepEqual(walkPoints[1][2],[[6,-2]]);
+            assert.deepEqual(walkPoints[7][2],[[-7,-2]]);
+          }
           assert.deepEqual(idleSides,[[1],[-1]],job+" diagonal idle");
           for (const dir of [1,2,3,5,6,7]) {
             assert.ok(walks[dir].every(frame=>frame.length && frame.every(side=>side===(dir>4?-1:1))),

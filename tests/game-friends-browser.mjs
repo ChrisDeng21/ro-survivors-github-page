@@ -319,7 +319,8 @@ async function device(url, viewport, hasTouch=false) {
           // The female wizard's raised boot and partially covered profile
           // toes fall outside the generic scan from the lowest sole.
           function wizardToes() {
-            const samples=[[0,3,-5,-10],[1,0,-9,-11],[1,0,-5,3],[2,0,-12,-1],[2,4,-9,-3]];
+            // Sample exposed leather below the clasp on the raised left boot.
+            const samples=[[0,3,-9,-7],[1,0,-9,-11],[1,0,-5,3],[2,0,-12,-1],[2,4,-9,-3]];
             return samples.flatMap(([dir,step,x,y])=>{
               const pixel=(d,dx)=>{
                 const [id]=body.action("walk").dirs[d][step];
