@@ -302,9 +302,32 @@ async function device(url, viewport, hasTouch=false) {
             }
             return points;
           }
+          // A covered pose must match the undressed sprite, even in the
+          // transparent side margins where the wings would normally extend.
+          function unchanged(action,dir,step=0) {
+            const [id]=body.action(action).dirs[dir][step];
+            const f=body.frames[id], raw=sheets.body.frames[id];
+            const source=sheets.body.canvas.getContext("2d").getImageData(raw.x,raw.y,raw.w,raw.h).data;
+            const pixels=ctx.getImageData(f.x,f.y,f.w,f.h).data;
+            const pad=f.ox-raw.ox;
+            for(let y=0;y<f.h;y++) for(let x=0;x<f.w;x++) {
+              const i=(y*f.w+x)*4;
+              if(x<pad || x>=pad+raw.w) {
+                if(pixels[i+3]) return false;
+              } else {
+                const j=(y*raw.w+x-pad)*4;
+                for(let k=0;k<4;k++) if(pixels[i+k]!==source[j+k]) return false;
+              }
+            }
+            return true;
+          }
           const heel=job==="knight_peco" ? (gender==="f"?[-17,-32]:[-6,-36])
             : job==="lord_knight_peco" ? (gender==="f"?[-17,-28]:[-5,-20]) : null;
           return {
+            originalIdle:Array.from({length:8},(_,d)=>unchanged("idle",d)),
+            originalBack:unchanged("sit",4), seatedBack:clasps("sit",4,0),
+            rearStride:[3,4,5].every(dir=>unchanged("walk",dir,2)),
+            steps:[1,7].map(d=>[unchanged("walk",d,0),clasps("walk",d,2).length]),
             profiles:heel && [2,6].map(dir=>profile(dir,...heel)),
             ready:clasps("ready",7,5), opposite:clasps("ready",1,5),
             stride:clasps("walk",7,3), swing:clasps("attack2",7,5),

@@ -955,9 +955,25 @@ export async function verifyGuilds({url,device,alice,bob,novice,newcomer,recruit
         for (const job of ["crusader","paladin"]) {
           for (const gender of ["f","m"]) {
             assert.equal(await boots(job+"_peco",gender),null,job+" "+gender+" mounted");
-            const {front,stride}=await boots(job,gender);
+            const {front,stride,originalIdle,originalBack}=await boots(job,gender);
+            assert.ok(originalIdle[4] && originalBack,job+" "+gender+" behind cape");
             assert.ok(front.length && stride.length,job+" "+gender+" on foot");
           }
+        }
+        const mage=await boots("mage","m");
+        assert.ok(mage.originalIdle.every(Boolean),"male mage robe in all idle directions");
+        assert.ok(mage.rearStride,"male mage walking away");
+        for (const [covered,exposed] of mage.steps) {
+          assert.ok(covered && exposed,"male mage shows wings only as the boot emerges");
+        }
+        assert.ok(mage.swing.length && (await boots("mage","f")).front.length);
+        for(const [job,gender] of [["wizard","f"],["high_wizard","m"]]) {
+          const {originalIdle,front}=await boots(job,gender);
+          assert.ok([3,4,5].every(d=>originalIdle[d]) && front.length,job+" rear robe and front boots");
+        }
+        for (const job of ["knight","lord_knight"]) {
+          assert.ok((await boots(job,"m")).originalBack,job+" seated cape");
+          assert.ok((await boots(job,"f")).seatedBack.length,job+" visible seated boot");
         }
         for(const [job,gender,x,y] of [
           ["knight_peco","f",18,-18],["knight_peco","m",22,-20],

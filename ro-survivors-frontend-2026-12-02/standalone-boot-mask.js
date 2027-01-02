@@ -11,7 +11,7 @@ const slots = {
   paladin: [1,79],         // cape 80–88
   wizard_f: [64,71],
   wizard_m: [56,71],
-  mage_m: [24,39],
+  mage_m: [35,38],        // exclude the robe lining and its dark seam (39)
   high_wizard_m: [24,39],
   high_priest_f: [16,39],
   priest_f: [16,63],

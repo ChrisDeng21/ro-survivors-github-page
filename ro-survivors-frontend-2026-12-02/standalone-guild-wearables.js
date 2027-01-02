@@ -289,10 +289,13 @@ const enamel = {
 };
 
 // For other palettes keep the original sprite's folds and shading.
-function silver(data,i) {
+function silver(data,i,darkLeather=false) {
   const rgb = data[i] << 16 | data[i+1] << 8 | data[i+2];
   const value = (data[i]*3 + data[i+1]*6 + data[i+2]) / 10;
-  const dye = enamel[rgb] ?? (value < 48 ? 0x373349 : value < 73 ? 0x595775 :
+  // The male mage's exposed boot is dark leather. Its outline is already
+  // excluded by the palette mask, leaving just the leather to highlight.
+  const dye = darkLeather ? (value < 80 ? 0xaac6de : 0xf3eeeb) :
+    enamel[rgb] ?? (value < 48 ? 0x373349 : value < 73 ? 0x595775 :
     value < 95 ? 0x868aa8 : value < 125 ? 0xb2bfd7 : value < 150 ? 0xd2e0f3 :
     value < 185 ? 0xe9f0fa : value < 215 ? 0xf8fbff : 0xfffbed);
   data[i] = dye >> 16;
@@ -432,6 +435,63 @@ const raisedToes = {
   archer_f:[12,20], wizard_f:[14,21], priest_f:[15,20],
 };
 
+// The robe lining and the soles can use the same palette slots. Only
+// these male mage poses expose a shoe outside the hem (including mirrors).
+function mageBootVisible(action, facing, step) {
+  switch (action) {
+    case "walk":
+      if (facing === 0) return [2,3,5,6].includes(step);
+      if (facing === 1) return step !== 0;
+      return facing === 2 && step >= 2 && step !== 4;
+    case "sit": return facing !== 0;
+    case "attack": return facing === 1 && (step === 1 || step === 2);
+    case "attack3": return facing === 1 || step >= 4;
+    case "ready":
+    case "attack2":
+    case "cast": return facing === 1;
+    default: return false;
+  }
+}
+
+// A seated character may tuck both feet under a skirt or behind a cape.
+// Directions 0..4 go from front to back. The other three are mirrors.
+const seatedHidden = {
+  assassin_m:[0,1,2,3,4], high_priest_f:[0,1,2,3,4], wizard_f:[0,1,2,3,4],
+  acolyte_m:[0,1], acolyte_f:[0,1], bard_f:[0], creator_f:[0], priest_f:[0],
+  high_wizard_f:[0], sage_f:[0], professor_f:[0,4],
+  knight_m:[3,4], lord_knight_m:[3,4], wizard_m:[3,4], high_wizard_m:[3,4],
+  soul_linker_f:[3,4], monk_m:[3,4], taekwon_m:[3,4],
+  alchemist_m:[4], assassin_cross_m:[4], assassin_cross_f:[4], assassin_f:[4],
+  bard_m:[4], champion_m:[4], clown_m:[4], creator_m:[4], crusader_m:[4], crusader_f:[4],
+  gunslinger_m:[4], gypsy_f:[4], high_priest_m:[4], mage_f:[4], paladin_m:[4], paladin_f:[4],
+  rogue_f:[4], stalker_m:[4], stalker_f:[4], star_gladiator_f:[4], star_gladiator_m:[4],
+  swordsman_f:[4],
+};
+
+function feetCovered(job,gender,{action,dir,step}) {
+  const facing = Math.min(dir,8-dir);
+  if (job === "mage" && gender === "m") return !mageBootVisible(action,facing,step);
+  if (action === "sit") return seatedHidden[job+"_"+gender]?.includes(facing) ?? false;
+  if (job === "wizard") {
+    if (gender === "m") return facing === 4;
+    if (facing === 2 && action === "walk") return step === 0 || step === 4;
+    return facing >= 3 && !(action === "attack2" && step >= 4);
+  }
+  if (facing < 3) return false;
+  if (job === "high_wizard" && gender === "m") {
+    if (action === "attack") return step < 3;
+    if (action === "attack2" || action === "attack3") return step < 4;
+    return action !== "hurt" && action !== "cast";
+  }
+  if (job === "crusader" || job === "paladin") {
+    if (action === "hurt") return true;
+    if (action === "idle") return facing === 4;
+    if (action === "walk") return facing === 4 || step === 4 ||
+      (job === "paladin" && gender === "m" && step >= 1 && step <= 5);
+  }
+  return false;
+}
+
 // Find the soles once per frame, not during animation. The gap between
 // the two legs can move substantially during a stride or a melee attack.
 function fitBoots(c,body,x,y,id,pose,job,gender) {
@@ -439,26 +499,30 @@ function fitBoots(c,body,x,y,id,pose,job,gender) {
   const {w,h,ox,oy} = f;
   const {dir,action} = pose;
   const seated = action === "sit";
-  if (seated && (job === "acolyte" || (gender === "f" && ["bard","creator","priest"].includes(job)))) return;
+  if (feetCovered(job,gender,pose)) return;
+  const mage = job === "mage" && gender === "m";
   const image = c.getImageData(x,y,w,h);
   const {data} = image;
   const opaque = (a,b) => data[(b*w+a)*4+3] === 255;
   // A knight's cape trim shares indices with the boot. At rest the
-  // standing male shows just the soles below it, the seated back hides both.
+  // standing male shows just the soles below it.
   const knight = job === "knight" || job === "lord_knight";
   const cape = knight && gender === "m" && action === "idle" && dir >= 3 && dir <= 5;
   const toe = action === "idle" && (dir === 1 || dir === 7) && raisedToes[job+"_"+gender];
   const anchors = [];
   function dye(a,b,top,sole,raised=false) {
-    if (knight && seated && dir === 4) return;
+    let painted = false;
     if (cape) top = Math.max(top,h-11);
     for (let j = Math.max(0,top); j <= sole; j++) {
       const row = (f.y+j)*stride+f.x;
       for (let i = a; i < b; i++) {
         if (toe && !raised && (dir === 1 ? i : w-1-i) < toe[0]) continue;
-        if (opaque(i,j) && (!mask || marked(mask,row+i))) silver(data,(j*w+i)*4);
+        if (!opaque(i,j) || (mask && !marked(mask,row+i))) continue;
+        silver(data,(j*w+i)*4,mage);
+        painted = true;
       }
     }
+    return painted;
   }
   const known = job === "swordsman" && gender === "m" && swordsmanBoots[id];
   if (known) {
@@ -468,29 +532,25 @@ function fitBoots(c,body,x,y,id,pose,job,gender) {
     if (left) anchors.push(left);
     if (right) anchors.push(right);
   } else {
-    const robe = robes.has(job) || (job === "mage" && gender === "m") ||
+    const robe = robes.has(job) || mage ||
       (gender === "f" && ["swordsman","acolyte","gypsy"].includes(job));
     const height = seated ? 8 : robe ? 11 : 15;
+    const profile = dir === 2 || dir === 6;
     const bottom = new Int16Array(w);
-    let start, end;
-    function soles(filter) {
-      start = w;
-      end = 0;
-      bottom.fill(-1);
-      for (let i = 0; i < w; i++) {
-        for (let j = h-1; j >= Math.max(h-(cape ? 11 : 16),0); j--) {
-          if (!opaque(i,j) || (filter && !marked(filter,(f.y+j)*stride+f.x+i))) continue;
-          bottom[i] = j;
-          start = Math.min(start,i);
-          end = i+1;
-          break;
-        }
+    // Never substitute the silhouette of a robe for a missing boot mask.
+    let start = w, end = 0;
+    bottom.fill(-1);
+    for (let i = 0; i < w; i++) {
+      // On a side stride only the leading foot emerges from the mage's robe.
+      if (mage && action === "walk" && profile && (dir === 2 ? i : w-1-i) >= w/2) continue;
+      for (let j = h-1; j >= Math.max(h-(cape ? 11 : 16),0); j--) {
+        if (!opaque(i,j) || (mask && !marked(mask,(f.y+j)*stride+f.x+i))) continue;
+        bottom[i] = j;
+        start = Math.min(start,i);
+        end = i+1;
+        break;
       }
     }
-    soles(mask);
-    // A floor-length robe can hide the entire shoe. Keep the wing tips
-    // beside the silhouette, but never recolor the covering fabric.
-    if (mask && end-start < 8) soles(null);
     if (end-start < 6) return;
     const mid = (start+end)/2;
     let split = Math.floor(mid), score = -Infinity;
@@ -499,7 +559,6 @@ function fitBoots(c,body,x,y,id,pose,job,gender) {
       const value = gap - Math.abs(i-mid)*.7;
       if (value > score) { score = value; split = i; }
     }
-    const profile = dir === 2 || dir === 6;
     const separate = end-start >= 20 && (score > 3 || !profile && end-start >= 25);
     const sections = separate ? [[start,split,-1],[split,end,1]] : [[start,end,dir > 4 ? -1 : 1]];
     const feet = [];
@@ -519,7 +578,7 @@ function fitBoots(c,body,x,y,id,pose,job,gender) {
       const narrow = right-left < 3;
       const center = narrow ? Math.floor((a+b)/2) : Math.round((left+right)/2);
       const cuff = narrow ? 8 : height;
-      dye(Math.max(a,center-10),Math.min(b,center+11),sole-cuff+1,sole);
+      if (!dye(Math.max(a,center-10),Math.min(b,center+11),sole-cuff+1,sole)) continue;
       feet.push([center-ox+3*side,ankle-oy,side]);
     }
     if (dir === 0 || dir === 4 || feet.length < 2) anchors.push(...feet);
