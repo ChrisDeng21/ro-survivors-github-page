@@ -11600,7 +11600,7 @@ function RV(a){if(towerDefense)return towerDefense.escape();if(gi("npc-dialog"))
 // current players and their current loans on the next frame.
 let guildRenderer, loadingGuildRenderer=false, retryGuildRendererAt=0;
 function renderGuildArtifacts(scene,resources,item,peers) {
-  if (guildRenderer) return guildRenderer(scene,resources,item,peers);
+  if (guildRenderer) return guildRenderer(scene,resources,item,peers,Be.fxQuality);
   if ((!item && !peers?.size) || loadingGuildRenderer || performance.now()<retryGuildRendererAt) return;
   loadingGuildRenderer=true;
   import("../standalone-guild-artifact-fx.js").then(module=>{

@@ -1,3 +1,4 @@
+import { bootMask } from "../standalone-boot-mask.js";
 import { createSkillAnimations } from "../standalone-skill-animations.js";
 import { isProgressKey, progressStorage } from "../save-storage.js";
 import { saveKey, writeSaveJSON } from "../save-slots.js";
@@ -5796,7 +5797,9 @@ function nV(t){return new Promise((e,a)=>{const o=new Image;o.onload=()=>{const 
   const c=basePalette,u=i.data,m=new ImageData(i.width,i.height),h=m.data;for(let v=0;v<u.length;v+=4){if(u[v+3]===0)continue;const g=u[v]*4;h[v]=c[g],h[v+1]=c[g+1],h[v+2]=c[g+2],h[v+3]=255}return m})():i;const p=document.createElement("canvas");p.width=m.width,p.height=m.height;
   const context = p.getContext("2d");
   context.putImageData(m,0,0);
-  const f=new tV(p,r);return Eh.set(a,new WeakRef(f)),f}));return Eh.set(a,n),n.catch(()=>Eh.delete(a)),n}}const iV=new Set(["창","양손창"]);function hw(t,e){var a;return!!((a=t.actions[e])!=null&&a.dirs.some(o=>o.some(([s])=>{var n,r;return s>=0&&(((n=t.frames[s])==null?void 0:n.w)??0)*(((r=t.frames[s])==null?void 0:r.h)??0)>16})))}function pw(t){if(!t.weapon)return"attack";const[e,a]=iV.has(t.weaponType??"")?["attack3","attack2"]:["attack2","attack3"];return hw(t.weapon,e)||!hw(t.weapon,a)?e:a}const ZX=new Set(["merchant","blacksmith","alchemist"]);function kP(t){return t.endsWith("_peco")&&!Ma.manifest.characters.bodies[t]?t.slice(0,-5):t}function eJ(t){return Math.min(4,Math.max(0,Math.floor((t-1)/20)))}const af=t=>{var e;return((e=Lo[t])==null?void 0:e.wtype)??kO(t)};
+  const f=new tV(p,r);
+  if (l) f.bootMask = bootMask(t,i);
+  return Eh.set(a,new WeakRef(f)),f}));return Eh.set(a,n),n.catch(()=>Eh.delete(a)),n}}const iV=new Set(["창","양손창"]);function hw(t,e){var a;return!!((a=t.actions[e])!=null&&a.dirs.some(o=>o.some(([s])=>{var n,r;return s>=0&&(((n=t.frames[s])==null?void 0:n.w)??0)*(((r=t.frames[s])==null?void 0:r.h)??0)>16})))}function pw(t){if(!t.weapon)return"attack";const[e,a]=iV.has(t.weaponType??"")?["attack3","attack2"]:["attack2","attack3"];return hw(t.weapon,e)||!hw(t.weapon,a)?e:a}const ZX=new Set(["merchant","blacksmith","alchemist"]);function kP(t){return t.endsWith("_peco")&&!Ma.manifest.characters.bodies[t]?t.slice(0,-5):t}function eJ(t){return Math.min(4,Math.max(0,Math.floor((t-1)/20)))}const af=t=>{var e;return((e=Lo[t])==null?void 0:e.wtype)??kO(t)};
 // The stylist's swatches and the full character must select the same body.
 export function characterBodyJob(job, look) {
   if (look.advancedOutfit === true) {
