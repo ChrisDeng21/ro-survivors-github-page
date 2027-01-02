@@ -54,6 +54,8 @@ function build() {
   const node = openable("pka-entry", `
     <header class="ro-title"><strong id="pka-entry-title">${uiText("PK 場")}</strong><button type="button" id="pka-entry-close" aria-label="${uiText("關閉")}">×</button></header>
     <form method="dialog">
+      <label>${uiText("房號")}<input id="pka-entry-code" maxlength="12" autocomplete="off" placeholder="${uiText("最多 12 個字")}"></label>
+      <p id="pka-entry-note" role="alert"></p>
       <section id="pka-entry-rush">
         ${PVP_FAIR_UI_ENABLED ? `<label>${uiText("PVP 規則")} <select id="pka-entry-rules">${["fair", "character"].map(pvpRules => `<option value="${pvpRules}">${uiText(pvpRulesName({ pvpRules }))}</option>`).join("")}</select></label>` : ""}
         <div class="pka-actions">
@@ -71,10 +73,8 @@ function build() {
         <li>${uiText("點一下其他玩家就會鎖定，技能優先攻擊鎖定的人；點別人即可換目標。")}</li>
         <li><span id="pka-entry-respawn"></span> ${uiText("這裡不會獲得或損失任何經驗、物品。")}</li>
       </ul>
-      <label>${uiText("房號")}<input id="pka-entry-code" maxlength="12" autocomplete="off" placeholder="${uiText("不填＝公開場")}"></label>
-      <p class="pka-help">${uiText("填同一個房號就會進到同一場，不分戰力。")}</p>
+      <p class="pka-help">${uiText("PK 混戰留空進公開場，填相同房號可同場對戰，不分戰力。")}</p>
       <p class="pka-team" id="pka-entry-team"></p>
-      <p id="pka-entry-note" role="alert"></p>
       <div class="pka-actions">
         <button type="button" class="ro-btn" id="pka-entry-pick">${uiText("選技能進場")}</button>
         <button type="button" class="ro-btn primary" id="pka-entry-last">${uiText("沿用上次技能")}</button>
@@ -107,17 +107,24 @@ export function openPanel(context) {
   get("code").value = party?.trip?.stage === PARTY_PK_ARENA_STAGE ? party.trip.code ?? "" : savedRoom(); get("code").disabled = !signs;
   get("team").textContent = teamText(party);
 
-  // Monster Rush uses party rooms, independent of the public arena's hours and code.
+  // The same input identifies separate rooms for each format, even outside public hours.
   const rushHelp = get("rush-help"), rushButtons = dialog.querySelectorAll("[data-pka-rush]");
   function updateRush() {
-    const available = !!context.createMonsterRush;
-    rushHelp.textContent = available ? uiText("在獸人村對戰。從「組隊」輸入六碼房號加入。") : uiText("請先離開目前的隊伍再建立送怪戰房間。");
+    const available = !!context.enterMonsterRush;
+    rushHelp.textContent = available ? uiText("填相同房號、選相同送怪戰模式即可同場。留空會自動產生房號。") : uiText("請先離開目前的隊伍再建立送怪戰房間。");
     for (const button of rushButtons) button.disabled = !available;
   }
   for (const button of rushButtons) {
     button.onclick = () => {
-      if (context.createMonsterRush?.(Number(button.dataset.pkaRush), get("rules")?.value)) dialog.close();
-      else if (!context.createMonsterRush) updateRush();
+      const code = roomCode();
+      if (code === undefined) return;
+      const failed = message => {
+        openPanel(context);
+        get("note").textContent = message;
+        get("code").focus();
+      };
+      if (context.enterMonsterRush?.(Number(button.dataset.pkaRush), get("rules")?.value, code, failed)) dialog.close();
+      else if (!context.enterMonsterRush) updateRush();
       else rushHelp.textContent = uiText("正在處理組隊或出發，請稍候再試。");
     };
   }
@@ -159,7 +166,7 @@ export function openPanel(context) {
     // The counts change, and somebody may be waiting for the doors to open.
     if (dialog.open) timer = setTimeout(check, REFRESH_MS);
   }
-  get("code").oninput = ready;
+  get("code").oninput = () => { note.textContent = ""; ready(); };
   dialog.onclose = () => clearTimeout(timer);
   function roomCode() {
     const code = pkTag(get("code").value);

@@ -1,5 +1,6 @@
 .standalone-party { display: grid; gap: 10px; color: #263b56; text-align: left; }
 .standalone-party p { margin: 0; }
+.standalone-party .party-rush-code { color: #2f4e85; user-select: text; overflow-wrap: anywhere; }
 .party-invite-hint { padding: 10px 12px; margin: 8px; border: 1px solid #6b80a5; border-radius: 4px; background: #eaf1fc; color: #263b56; }
 :is(#town-party-invitation, #town-friend-invitation) { position: fixed; z-index: 50; right: max(12px, env(safe-area-inset-right)); top: 270px; width: min(320px, calc(100vw - 24px)); color: #263b56; pointer-events: auto; }
 #lobby-ui > :is(#town-party-invitation, #town-friend-invitation) { zoom: 1; z-index: 65; }

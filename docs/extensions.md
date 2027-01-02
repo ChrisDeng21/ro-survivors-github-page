@@ -106,7 +106,7 @@ const mods = [p2p, fullarea, costumes, guide, pkArena, bossEffects, fieldStudy];
 | --- | --- |
 | `language`、`character()` | 目前語言，以及目前角色的 `id`、`name`、`look`、`gearScore`（裝備分數）。 |
 | `solo(title, launch)` | 玩家在隊伍中時提示先離隊，否則呼叫 `launch`。 |
-| `createMonsterRush` | 未組隊時可呼叫 `createMonsterRush(1)` 或 `createMonsterRush(2)` 建立 1v1 或 2v2 送怪戰房間。已在房間內或組隊功能未啟用時為 `null`。回傳 `true` 表示已開始連線，後續由組隊視窗顯示結果。 |
+| `enterMonsterRush` | 未組隊時可呼叫 `enterMonsterRush(teamSize, rules, rushCode, onFailure)`。`teamSize` 為 1 或 2，`rushCode` 為 `pkTag` 格式的房號或 `null`（自動產生）。同房號、同模式會加入既有房間。已在房間內或組隊功能未啟用時，此屬性為 `null`。回傳 `true` 表示已開始連線，失敗時 `onFailure` 會收到提示文字。 |
 | `party()` | 南門隊伍的 `leader`（自己是不是隊長）、`members`（人數）、`trip` 與 `setTrip(trip)`。沒有隊伍或隊伍是 PVP 房間時為 `null`。`setTrip` 只有隊長能用，無法送出時回傳 `false`。 |
 | `showDialog(title, html, buttons)` | 遊戲的對話視窗。`html` 會直接插入頁面，請勿放入玩家輸入的文字。 |
 | `launchScene({ map, bgm, mood, areas, target, loading, title, mount })` | 以目前角色的裝備、卡片、天賦與寵物開啟一場戰鬥。`map` 為 `assets/manifest.json` 中的地圖，`target` 為替身敵人的怪物 ID。內建的 `mod_player` 是中型、無屬性的人形。`mood` 與 `areas` 選填，和關卡腳本相同：場地燈光（例如 `"hall"`），以及小地圖的分區與名稱。無法開啟時回傳 `false`。 |
