@@ -138,13 +138,45 @@ async function loadGuildHammer(sprite,outfit,loadHammer) {
   sprite.refresh();
 }
 
+// A few poses reuse a body frame for opposite facings, e.g. the male
+// rogue's ready stance. Split just those frames in the boot sheet. Keep
+// the original motion, head offsets and all shared sheet data untouched.
+function outfitFrames(body,boots) {
+  const sources = body.frames.map((_,id) => id);
+  const poses = [], opposite = new Map();
+  const actions = {...body.actions};
+  for (const [action,sequence] of Object.entries(body.actions)) {
+    if (action === "dead" || action.startsWith("freeze")) continue;
+    const {dirs} = sequence;
+    const paired = dirs[0][0][0] === dirs[1][0][0];
+    for (const [i,steps] of dirs.entries()) {
+      const dir = paired ? (i|1) : i;
+      for (const [step,[frame,x,y]] of steps.entries()) {
+        let id = frame;
+        if (boots && poses[frame] && (poses[frame].dir > 4) !== (dir > 4)) {
+          if (!opposite.has(frame)) opposite.set(frame,sources.push(frame)-1);
+          id = opposite.get(frame);
+          if (actions[action] === sequence) {
+            actions[action] = {...sequence,dirs:dirs.map(steps => steps.slice())};
+          }
+          actions[action].dirs[i][step] = [id,x,y];
+        }
+        poses[id] ??= {action,dir,x,y,step};
+      }
+    }
+  }
+  return {sources,poses,actions};
+}
+
 // Pack the existing frames into a private sheet. Leave room outside each
 // silhouette for the little feathers. Never write into a shared body palette.
 function dressBody({body,bodyJob,gender},item) {
   const pad = item === 2410 ? 11 : 0;
   const width = Math.max(1024,body.canvas.width);
   let left = 0, top = 0, height = 0;
-  const frames = body.frames.map(({w,h,ox,oy}) => {
+  const {sources,poses,actions} = outfitFrames(body,item === 2410);
+  const frames = sources.map(source => {
+    let {w,h,ox,oy} = body.frames[source];
     w += 2*pad;
     if (left + w > width) { left = 0; top = height; }
     const frame = [left,top,w,h,ox+pad,oy];
@@ -153,18 +185,9 @@ function dressBody({body,bodyJob,gender},item) {
     return frame;
   });
   const c = surface(width,height);
-  const poses = [];
-  for (const [action,{dirs}] of Object.entries(body.actions)) {
-    if (action === "dead" || action.startsWith("freeze")) continue;
-    const paired = dirs[0][0][0] === dirs[1][0][0];
-    dirs.forEach((steps,i) => {
-      for (const [step,[frame,x,y]] of steps.entries()) {
-        poses[frame] ??= {action,dir:paired ? (i|1) : i,x,y,step};
-      }
-    });
-  }
   const ankles = mountedBoots[bodyJob]?.[gender];
-  for (const [id,f] of body.frames.entries()) {
+  for (const [id,source] of sources.entries()) {
+    const f = body.frames[source];
     const [x,y,w,h,ox,oy] = frames[id];
     c.drawImage(body.canvas,f.x,f.y,f.w,f.h,x+pad,y,f.w,f.h);
     if (!poses[id]) continue;
@@ -174,11 +197,11 @@ function dressBody({body,bodyJob,gender},item) {
     c.clip();
     c.translate(x+ox,y+oy);
     if (item === 2629) belt(c,poses[id],gender);
-    else if (ankles) stirrups(c,body,ankles,id,poses[id],x+ox,y+oy);
-    else fitBoots(c,body,x+pad,y,id,poses[id],bodyJob,gender);
+    else if (ankles) stirrups(c,body,ankles,source,poses[id],x+ox,y+oy);
+    else fitBoots(c,body,x+pad,y,source,poses[id],bodyJob,gender);
     c.restore();
   }
-  return new body.constructor(c.canvas,{frames,actions:body.actions});
+  return new body.constructor(c.canvas,{frames,actions});
 }
 
 const colors = {
@@ -560,9 +583,10 @@ function fitBoots(c,body,x,y,id,pose,job,gender) {
       if (value > score) { score = value; split = i; }
     }
     const separate = end-start >= 20 && (score > 3 || !profile && end-start >= 25);
-    const sections = separate ? [[start,split,-1],[split,end,1]] : [[start,end,dir > 4 ? -1 : 1]];
+    const straight = dir === 0 || dir === 4;
+    const sections = separate ? [[start,split,-1],[split,end,1]] : [[start,end,0]];
     const feet = [];
-    for (const [a,b,side] of sections) {
+    for (const [a,b,foot] of sections) {
       let sole = -1;
       for (let i = a; i < b; i++) sole = Math.max(sole,bottom[i]);
       if (sole < 0) continue;
@@ -579,9 +603,13 @@ function fitBoots(c,body,x,y,id,pose,job,gender) {
       const center = narrow ? Math.floor((a+b)/2) : Math.round((left+right)/2);
       const cuff = narrow ? 8 : height;
       if (!dye(Math.max(a,center-10),Math.min(b,center+11),sole-cuff+1,sole)) continue;
+      // When the legs cross, the visible heel can change. The wing still
+      // trails the character. Only straight front/back views fan out.
+      const outward = foot || (center < ox ? -1 : 1);
+      const side = straight ? outward : (dir > 4 ? -1 : 1);
       feet.push([center-ox+3*side,ankle-oy,side]);
     }
-    if (dir === 0 || dir === 4 || feet.length < 2) anchors.push(...feet);
+    if (straight || feet.length < 2) anchors.push(...feet);
     else {
       const near = dir > 4 ? 0 : 1;
       // Some poses cross their legs. Choose the lower heel when the
@@ -595,5 +623,7 @@ function fitBoots(c,body,x,y,id,pose,job,gender) {
     dye(start,start+width,h-height,h-1,true);
   }
   c.putImageData(image,x,y);
+  // Keep the silver toe when it peeks out, without flickering wings.
+  if (mage && action === "walk") return;
   for (const point of anchors) wing(c,...point);
 }

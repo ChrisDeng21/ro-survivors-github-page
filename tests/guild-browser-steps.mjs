@@ -963,10 +963,23 @@ export async function verifyGuilds({url,device,alice,bob,novice,newcomer,recruit
         const mage=await boots("mage","m");
         assert.ok(mage.originalIdle.every(Boolean),"male mage robe in all idle directions");
         assert.ok(mage.rearStride,"male mage walking away");
-        for (const [covered,exposed] of mage.steps) {
-          assert.ok(covered && exposed,"male mage shows wings only as the boot emerges");
+        assert.deepEqual(mage.walks.flat(2),[],"no wings throughout the male mage walk");
+        assert.deepEqual(mage.toe,[[true,false],[true,false]],"exposed toes still change color");
+        assert.ok(mage.swing.length && (await boots("mage","f")).stride.length);
+        for (const job of ["wizard","knight","priest"]) {
+          const {idleSides,walks}=await boots(job,"m");
+          assert.deepEqual(idleSides,[[1],[-1]],job+" diagonal idle");
+          for (const dir of [1,2,3,5,6,7]) {
+            assert.ok(walks[dir].every(frame=>frame.length && frame.every(side=>side===(dir>4?-1:1))),
+              job+" walking direction "+dir);
+          }
         }
-        assert.ok(mage.swing.length && (await boots("mage","f")).front.length);
+        for (const job of ["rogue","stalker"]) {
+          const {readySides,castSides}=await boots(job,"m");
+          assert.deepEqual(readySides.map(steps=>[...new Set(steps.flat())]),[[1],[-1]],
+            job+" shared frame must respect facing");
+          if(job==="rogue") assert.deepEqual(castSides,[[1],[-1]]);
+        }
         for(const [job,gender] of [["wizard","f"],["high_wizard","m"]]) {
           const {originalIdle,front}=await boots(job,gender);
           assert.ok([3,4,5].every(d=>originalIdle[d]) && front.length,job+" rear robe and front boots");

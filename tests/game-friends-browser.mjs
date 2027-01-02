@@ -278,7 +278,7 @@ async function device(url, viewport, hasTouch=false) {
           // the undressed sheet. The dressed sheet adds padding on both sides.
           function profile(dir,heelX,heelY) {
             const [id]=body.action("idle").dirs[dir][0];
-            const f=body.frames[id], raw=sheets.body.frames[id];
+            const f=body.frames[id], raw=sheets.body.frames[sheets.body.action("idle").dirs[dir][0][0]];
             const source=sheets.body.canvas.getContext("2d");
             const toe=dir===2 ? heelX-12 : -heelX+4;
             const patch=ctx.getImageData(f.x+f.ox+toe,f.y+f.oy+heelY-3,8,6).data;
@@ -302,11 +302,25 @@ async function device(url, viewport, hasTouch=false) {
             }
             return points;
           }
+          // The two dark pixels at the tip sit eleven rows above the clasp.
+          // Check rendered pixels to catch flips even when both heels are visible.
+          function wingSides(action,dir,step) {
+            const [id]=body.action(action).dirs[dir][step];
+            const f=body.frames[id];
+            return clasps(action,dir,step).map(([x,y])=>{
+              const tips=ctx.getImageData(f.x+f.ox+x-9,f.y+f.oy+y-11,19,1).data;
+              const dark=i=>tips[i*4]===82 && tips[i*4+1]===92 && tips[i*4+2]===125;
+              return dark(0)&&dark(1) ? -1 : dark(17)&&dark(18) ? 1 : 0;
+            });
+          }
+          function sides(action,dir) {
+            return body.action(action).dirs[dir].map((_,i)=>wingSides(action,dir,i));
+          }
           // A covered pose must match the undressed sprite, even in the
           // transparent side margins where the wings would normally extend.
           function unchanged(action,dir,step=0) {
             const [id]=body.action(action).dirs[dir][step];
-            const f=body.frames[id], raw=sheets.body.frames[id];
+            const f=body.frames[id], raw=sheets.body.frames[sheets.body.action(action).dirs[dir][step][0]];
             const source=sheets.body.canvas.getContext("2d").getImageData(raw.x,raw.y,raw.w,raw.h).data;
             const pixels=ctx.getImageData(f.x,f.y,f.w,f.h).data;
             const pad=f.ox-raw.ox;
@@ -327,7 +341,11 @@ async function device(url, viewport, hasTouch=false) {
             originalIdle:Array.from({length:8},(_,d)=>unchanged("idle",d)),
             originalBack:unchanged("sit",4), seatedBack:clasps("sit",4,0),
             rearStride:[3,4,5].every(dir=>unchanged("walk",dir,2)),
-            steps:[1,7].map(d=>[unchanged("walk",d,0),clasps("walk",d,2).length]),
+            walks:body.action("walk").dirs.map((_,dir)=>sides("walk",dir)),
+            toe:[1,7].map(d=>[unchanged("walk",d,0),unchanged("walk",d,2)]),
+            idleSides:[1,7].map(d=>wingSides("idle",d,0)),
+            readySides:[1,5].map(d=>sides("ready",d)),
+            castSides:[1,7].map(d=>wingSides("cast",d,0)),
             profiles:heel && [2,6].map(dir=>profile(dir,...heel)),
             ready:clasps("ready",7,5), opposite:clasps("ready",1,5),
             stride:clasps("walk",7,3), swing:clasps("attack2",7,5),
