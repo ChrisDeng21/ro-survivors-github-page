@@ -368,6 +368,19 @@ try{
     assert.equal(member().ready,false,"closing the character window never readies a player up");
     await action.click();await mine("ready").waitFor();
     report.characterKeepsReady=true;
+    // So does talking to the captain.
+    await c.page.evaluate(()=>window.__partyTest.lobby().npcs.find(npc=>npc.id==='captain').onTalk());
+    await c.page.locator('[data-captain-action="close"]').click();await c.page.waitForTimeout(300);
+    assert.equal(member().ready,true,"talking to the captain keeps the player ready");
+    // A dropped connection comes back ready, unless the destination changed meanwhile.
+    const drop=async()=>{const old=member().ws;old.terminate();for(let i=0;i<100&&(!member().ws||member().ws===old);i++)await c.page.waitForTimeout(50);await c.page.waitForTimeout(500);};
+    await drop();assert.equal(member().ready,true,"a short disconnection keeps the player ready");await mine("ready").waitFor();
+    const trip=server.trip;
+    server.trip={...trip,diff:{...trip.diff,pick:5}};
+    await drop();assert.equal(member().ready,false,"another destination needs a new 準備");
+    server.trip=trip;
+    await mine("waiting").waitFor();await action.click();await mine("ready").waitFor();
+    report.reconnectKeepsReady=true;
   }
   await a.page.waitForFunction(()=>!document.querySelector('[data-party-action="start"]').disabled);
   // Classic south-gate party window: roster, leader, jobs and readiness; collapsible and remembered.

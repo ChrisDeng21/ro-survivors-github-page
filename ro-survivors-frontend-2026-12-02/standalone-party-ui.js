@@ -131,7 +131,7 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
   }
   function propose(trip,confirmed){
     if(challengeLocked||proposal||!client||!room||room.phase!=="lobby"||room.leader!==client.me||connection!=="online"||busy||starting||destroyed)return false;
-    if(isExpedition()&&sameTrip(trip,room.trip)){notice=error="";return true;}
+    if(room.mode!=="pvp"&&!partyOverTrip(room)&&sameTrip(trip,room.trip)){notice=error="";return true;}
     if(!client.setTrip(trip))return false;
     error="";
     notice=uiText("正在向伺服器確認地圖與難度…");
@@ -237,6 +237,18 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     readiedAs=value?readyState():null;
     return client.ready(value,isRaidStage(queueTrip()?.stage) && raidTank,pkPower(queueTrip()?.stage))!==false;
   }
+  // The room service clears 準備 when a connection drops. A short drop (a phone
+  // switching apps, a network change) readies up again for the same destination.
+  let lostReady=null;
+  const readyFor=()=>{
+    const me=room?.members.find(member=>member.mid===client?.me);
+    return me&&room.phase==="lobby"&&!room.quickQueue?{ready:me.ready,key:JSON.stringify([room.code,room.trip,me.team])}:null;
+  };
+  function connectionLost(){const now=readyFor();lostReady=now?.ready?now.key:null;}
+  function connectionBack(){
+    const lost=lostReady;lostReady=null;
+    if(lost&&readyFor()?.key===lost&&!readyBlocked(expedition()))sendReady(true);
+  }
   // Shared by the dialog's 準備 button and the south-gate party window.
   function toggleReady(){
     if(readyBlocked()||interactionBlocked())return false;
@@ -281,7 +293,7 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
       if(!starting&&room.members.find(member=>member.mid===client?.me)?.hunting)client.huntOver();
       if(proposal){if(room.phase!=="lobby"||room.leader!==client?.me)clearProposal();else if(JSON.stringify(room.trip)===JSON.stringify(proposal.trip))clearProposal(proposal.confirmed);}
       if(room.mode==="pvp"&&room.phase==="finished")notice=room.pvp?.cancelled??uiText("這場對戰已結束，請返回南門重新加入。");if(wasQueued&&!room.quickQueue&&room.phase==="lobby")notice=uiText("已取消快速對戰配對，原隊伍保留。");if(!room.quickQueue)quickAck=null;updateButton();render();autoReadyQuick();},
-    onStatus:value=>{connection=value;if(value!=="online"){quickAck=null;clearDeparture();clearProposal(uiText("連線中斷，請在重連後核對隊伍設定。"));}updateButton();render();autoReadyQuick();},onError:showFailure,
+    onStatus:value=>{const was=connection;connection=value;if(value==="online")connectionBack();else{if(was==="online")connectionLost();quickAck=null;clearDeparture();clearProposal(uiText("連線中斷，請在重連後核對隊伍設定。"));}updateButton();render();autoReadyQuick();},onError:showFailure,
     onStart:value=>{
       if(destroyed||starting)return;
       clearDeparture();
@@ -679,7 +691,6 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
       if(challengeLocked||proposal||!client||!room||room.quickQueue||room.phase!=="lobby"||room.leader!==client.me||connection!=="online"||busy||starting||destroyed)return false;
       return client.start()!==false;
     },
-    cancelReady(){if(client&&room?.phase==="lobby")client.ready(false);},
     // The character window keeps 準備. On closing it, teammates get the new look
     // and a character that no longer meets the trip's requirements steps back.
     characterClosed(){
