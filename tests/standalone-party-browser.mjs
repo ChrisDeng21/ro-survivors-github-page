@@ -503,12 +503,27 @@ try{
   }
   report.partyWindow=true;
   await observer.page.locator('#town-count').filter({hasText:'在線 5 / 南門 5 人'}).waitFor();
-  // Departing while a teammate has the character window open closes it.
+  // Departing closes whatever windows the teammates have open.
+  const townWindows=['#smith','#jeweler','#special-dungeons','#stages','#options','#kafra-warehouse','#pka-entry','#game-friends','#game-guild'];
+  const windowsOpen=()=>b.page.evaluate(list=>list.filter(id=>{const node=document.querySelector(id);return node?.tagName==='DIALOG'?node.open:!!node&&!node.classList.contains('hidden');}),townWindows);
+  for(const id of ['smith','jeweler','event','festival','presets'])await b.page.evaluate(id=>window.__partyTest.lobby().npcs.find(npc=>npc.id===id).onTalk(),id);
+  await b.page.locator('#presets:not(.hidden)').waitFor({state:'attached'});
+  await b.page.evaluate(()=>{
+    [...document.querySelectorAll('#presets button')].find(button=>button.textContent.includes('倉庫')).click();
+    for(const id of ['town-guild','town-friends','lobby-options'])document.getElementById(id).click();
+  });
+  await b.page.locator('#game-friends[open]').waitFor();
+  // This battle service has no PK arena, so its panel is a stand-in.
+  await b.page.evaluate(()=>{const panel=document.createElement('dialog');panel.id='pka-entry';document.body.append(panel);panel.showModal();});
+  // Opening the friends list closes the guild, so bring that one back.
+  await b.page.evaluate(()=>{const guild=document.getElementById('game-guild');if(!guild.open)guild.showModal();});
+  assert.deepEqual(await windowsOpen(),townWindows);
   await c.page.locator('#town-character').click();await c.page.locator('#charpanel').waitFor();
   await a.page.locator('[data-party-action="start"]').click();
   for(const person of people){await person.page.waitForFunction(()=>window.__partyTest.world()?.coop,null,{timeout:60000});await person.page.evaluate(()=>window.__partyTest.auto());}
   for(const person of people)await person.page.waitForFunction(()=>{const w=window.__partyTest.world();return w?.coop?.started&&w.coop.mates.size===2&&[...w.coop.mates.values()].every(m=>m.avatar.player);},null,{timeout:60000});
   assert.ok(await c.page.locator('#charpanel').isHidden(),"the character window does not cover the battle");
+  assert.deepEqual(await windowsOpen(),[],"no town window covers the battle");report.departureClosesWindows=true;
   report.threePlayersInCombat=true;console.log("Three real game clients entered the shared battle");
   for(const person of people){
     assert.equal(await person.page.locator('#town-party-window').count(),0,"party window stays in the south gate");
