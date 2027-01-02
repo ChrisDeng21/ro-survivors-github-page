@@ -233,7 +233,7 @@ try {
   // --- The party system decides who is on a team. The priest plays on a phone.
   const d = await open(url, HEROES[3], { width: 390, height: 844 }, { isMobile: true, hasTouch: true });
   await Promise.all([atGate(a), atGate(d)]);
-  await partyWindow(a); await partyButton(a, "create").click(); await a.page.locator(".party-members").waitFor();
+  await partyWindow(a); await partyButton(a, "create").click(); await partyButton(a, "confirm").click(); await a.page.locator(".party-members").waitFor();
   const partyCode = await a.page.locator("#party-current-code").inputValue();
   await partyWindow(d); await d.page.locator(".party-more summary").click(); await d.page.locator("#party-room-code").fill(partyCode); await partyButton(d, "join").click();
   await a.page.waitForFunction(() => document.querySelectorAll(".party-members li:not(.party-empty)").length === 2);

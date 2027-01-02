@@ -97,6 +97,7 @@ try{
   }
   await page.locator('#town-party').click();
   if(index===0){
+   await page.locator('[data-extras] summary').click();
    await page.locator('[data-party-action="build"]').click();await page.locator('#pvp-build-editor').waitFor();await page.locator('[data-close]').click();await page.locator('#pvp-build-editor').waitFor({state:'detached'});
    await page.locator('[data-party-action="close"]').click();
    await page.locator('[data-town-service="pk-arena"]').click();
