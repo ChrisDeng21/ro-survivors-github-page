@@ -1,6 +1,6 @@
 import { uiText } from "./standalone-ui-text.js";
 import {isDuel,DUEL_UI_ENABLED} from "./standalone-duel-protocol.js";
-import {PVP_TRIP,pvpFormat,pvpRules,pvpRulesName,pvpCharacterBattle,PVP_FAIR_UI_ENABLED,PVP_MAP_NAME} from "./standalone-pvp-protocol.js";
+import {PVP_TRIP,PVP_TEAM_SIZES,pvpFormat,pvpRules,pvpRulesName,pvpCharacterBattle,PVP_FAIR_UI_ENABLED,PVP_MAP_NAME} from "./standalone-pvp-protocol.js";
 import {openParty, partyErrorText, partyServerURL, savedParty, loadPartyConfig, subscribeBattleCount} from "./standalone-party-client.js";
 import {createPartyDirectory} from "./standalone-party-directory.js";
 import {raidTankOption} from "./standalone-raid-menu.js";
@@ -26,7 +26,7 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
   catch{resume?.close();return null;}
   if(config?.enabled!==true){resume?.close();return null;}
   try{partyServerURL(config.serverUrl);}catch{resume?.close();return null;}
-  let quickAck=null,quickAbort=null,quickPending=false;
+  let quickAck=null,quickAbort=null,quickPending=false,rushPending=0;
   let application=null;
   function openDirectory(stage=null,back=null,form=null,defaults=null){
     if(destroyed||challengeLocked||starting||busy||room||stage&&!directory.supports(stage))return false;
@@ -329,22 +329,27 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     }catch{settle();}
     render();
   }
-  async function enter({code=null,open=false,review=false,listingId=null,trip=PARTY_DEFAULT_TRIP,mode="coop",teamSize=2,quick=false,rules=selectedPvpRules,seats=0}={}){
+  async function enter({code=null,rushCode,onRushFailure,open=false,review=false,listingId=null,trip=PARTY_DEFAULT_TRIP,mode="coop",teamSize=2,quick=false,rules=selectedPvpRules,seats=0}={}){
     if(busy||client||destroyed||challengeLocked)return false;
-    busy=true;quickPending=quick;quickAbort=quick?new AbortController():null;
+    busy=true;rushPending=rushCode!==undefined?teamSize:0;quickPending=quick;quickAbort=quick?new AbortController():null;
     application=listingId&&review?new AbortController():null;
     const request=quickAbort??application;
     const timer=request?setTimeout(()=>{if(application)error=partyErrorText("application_expired");request.abort();},quick?25000:35000):null;
     error="";notice="";syncQuickButton();render();
     try{
-      const next=await openParty({serverUrl:config.serverUrl,profile:profile(mode,rules),code,open,review,listingId,trip,mode,teamSize,pvpRules:rules,quick,seats,requestSignal:request?.signal,...Object.fromEntries(Object.entries(handlers).map(([key,fn])=>[key,(...args)=>{if(!request?.signal.aborted)fn(...args);}]))});
+      const next=await openParty({serverUrl:config.serverUrl,profile:profile(mode,rules),code,rushCode,open,review,listingId,trip,mode,teamSize,pvpRules:rules,quick,seats,requestSignal:request?.signal,...Object.fromEntries(Object.entries(handlers).map(([key,fn])=>[key,(...args)=>{if(!request?.signal.aborted)fn(...args);}]))});
       if(destroyed||request?.signal.aborted){next.close();return;}
       client=next;room=next.room;
       directory.reset();
       if(open&&!room.open)error=partyErrorText("directory_unsupported")+uiText("目前隊伍僅限邀請或房號加入。");
       if(room.mode==="pvp")client.setProfile(profile("pvp",pvpRules(room)));invited=false;more=false;updateButton();autoReadyQuick();return true;
-    }catch(reason){if(!request?.signal.aborted)showFailure(reason.message);return false;}
-    finally{clearTimeout(timer);busy=false;quickPending=false;quickAbort=null;application=null;updateButton();render();}
+    }catch(reason){
+      if(rushPending&&opened&&!room&&!destroyed&&onRushFailure){
+        closeDialog();onRushFailure(partyErrorText(reason.message));
+      }else if(!request?.signal.aborted)showFailure(reason.message);
+      return false;
+    }
+    finally{clearTimeout(timer);busy=false;rushPending=0;quickPending=false;quickAbort=null;application=null;updateButton();render();}
   }
   // A refresh during preparation keeps the original team. Once the existing
   // server has started the match, recover that assigned PvP seat instead.
@@ -471,7 +476,6 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     directory.dispose();
     const focus=optionsRoot()?.querySelector(":focus")?.dataset.partyAction;
     const removeFocus=dialogRoot()?.querySelector("[data-party-remove]:focus")?.dataset.partyRemove;
-    const ruleFocus=dialogRoot()?.querySelector('[name="party-pvp-rules"]:focus')?.value;
     // The PK arena never touches a saved run.
     const run=room?.mode==="pvp"||room?.trip?.stage===PARTY_PK_ARENA_STAGE?null:pending();
     const joining=!room&&invited;
@@ -488,7 +492,7 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
         canDepart:available&&!blocked&&ready,stance:raidTankOption(self?.ready?self.raidTank:raidTank,!!self?.ready||!available),
         status:ready?uiText("全員已準備，可由隊長出發。"):uiText("全員準備後，由隊長出發。")};
     }
-    if(!quickPending&&!room?.quickQueue&&(coop||!room&&!invited&&!more)){
+    if(!rushPending&&!quickPending&&!room?.quickQueue&&(coop||!room&&!invited&&!more)){
       directory.show({room,coop,trip,me:client?.me,connection,challengeLocked,
         readyBlocked:coop&&readyBlocked(coop),busy,application,run,error,notice,armedRemoval,removeFocus,
         canRemove:coop&&partyDecider(room.leader,room.members)===client?.me});
@@ -497,7 +501,10 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
       return;
     }
     let html,buttons;
-    if(quickPending){
+    if(rushPending&&!room){
+      html=`<div class="standalone-party"><p role="status">${uiText("正在連線…")}</p></div>`;
+      buttons=[];
+    }else if(quickPending){
       html=`<div class="standalone-party"><p role="status">${uiText("正在加入快速對戰…")}</p></div>`;
       buttons=[{label:uiText("取消"),key:"quick-cancel",row:"main",run:cancelQuickPvp}];
     }else if(room?.quickQueue){
@@ -510,7 +517,6 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
         <p class="party-note">${invited?uiText("已收到隊伍邀請。使用目前選擇的角色，確認後加入隊伍。"):uiText("輸入 6 碼房號後按 Enter 或「加入隊伍」。")}</p></div>
         ${run?pendingBox(run):""}${notice?`<p class="party-note" role="status">${escape(notice)}</p>`:""}
         ${busy?`<p role="status">${uiText("正在連線…")}</p>`:""}${error?`<p class="error" role="alert">${escape(error)}</p>`:""}</div>`;
-      if(!joining&&PVP_FAIR_UI_ENABLED)html+=`<fieldset class="party-pvp-rules"><legend>${uiText("PVP 規則")}</legend><div>${["fair","character"].map(value=>`<label><input type="radio" name="party-pvp-rules" value="${value}"${selectedPvpRules===value?" checked":""}${busy?" disabled":""}>${uiText(pvpRulesName({pvpRules:value}))}</label>`).join("")}</div><p class="party-note">${selectedPvpRules==="character"?uiText("帶入目前角色的等級、裝備、精煉、卡片、技能、寵物與帳號加成；出發時鎖定本場配置。"):uiText("統一提供 Lv 99 屬性點與滿額技能點，自行配置。")}</p></fieldset>`;
       const join={label:invited?uiText("接受邀請並加入"):uiText("加入隊伍"),primary:true,key:"join",row:"main",run:()=>enter({code})};
       buttons=joining?[join]:[
         join,
@@ -518,8 +524,6 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
           closeDialog();onQuick(()=>{if(!destroyed&&!starting&&!room){more=false;opened=true;render();}});
         }}]:[],
         ...DUEL_UI_ENABLED?[{label:uiText("建立 1v1 決鬥"),key:"create-duel",row:"pvp",run:()=>enter({trip:PVP_TRIP,mode:"pvp",teamSize:1,rules:"duel"})}]:[],
-        {label:uiText("{0}v{1} 送怪戰",1,1),key:"create-pvp-1v1",row:"pvp",run:()=>enter({trip:PVP_TRIP,mode:"pvp",teamSize:1})},
-        {label:uiText("{0}v{1} 送怪戰",2,2),key:"create-pvp",row:"pvp",run:()=>enter({trip:PVP_TRIP,mode:"pvp"})},
       ];
       if(!invited)buttons.push({label:uiText("返回列表"),key:"list",row:"quiet",run:()=>{more=false;error="";render();}});
       buttons.push({label:uiText("返回南門"),key:"close",row:"quiet",run:()=>{more=false;if(invited){invited=false;code="";}error="";closeDialog();}});
@@ -551,7 +555,8 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
       const message=room.warWaiting?uiText("公會戰等候中"):crowded&&room.phase==="lobby"&&connection==="online"?uiText("超過三人只能前往大型遠征。請由隊長改選大型遠征，或減至三人。"):away&&(!notice||notice===uiText(HOME_NOTICE))?huntingStage()===PARTY_PK_ARENA_STAGE?uiText("隊友還在 PK 場。你可以回到他們身邊，或等全員回來後一起出發。"):uiText("隊友還在世界王戰場。你可以回到他們身邊再打一場，或等全員回來後一起出發。"):
         raid&&ready&&connection==="online"?uiText("全員已準備，可由隊長出發。"):(coop&&notice===uiText(HOME_NOTICE)?"":notice)||
         (connection!=="online"?uiText("戰鬥連線中斷，正在重連…"):room.phase==="lobby"?readyHint:uiText("隊伍正在戰鬥中，結束後可以一起再出發。"));
-      html=`<div class="standalone-party${raid?" raid-lobby":""}">${full||raid||coop?"":`<p class="party-note">${uiText("點南門玩家即可邀請入隊。")}</p>`}<div class="party-trip"><div class="party-trip-text">${duel?`<strong>${uiText("1v1 決鬥 · ")}${uiText(PVP_MAP_NAME)}</strong><p class="party-note">${uiText("兩個角色在同一張地圖直接對打。各自先選 20 次技能卡、20 次本場寶箱卡，再按準備；雙方完成後倒數三秒開戰。沿用目前角色配置與技能欄限制；不刷怪、不在場升級。倒下即結束，三分鐘逾時比較剩餘血量比例，斷線超過 25 秒判負；本場選卡不寫回存檔。")}</p>`:pvp?`<strong>${pvpFormat(room)} ${uiText(pvpRulesName(room))} · ${uiText(PVP_MAP_NAME)}${uiText(" · 十分鐘生存戰")}</strong><p class="party-note">${uiText("各隊在獸人村獨立清怪；擊殺後三秒，怪物按當下數值增加血量 10%、攻擊 5% 後出現在對手場上；每次往返都會繼續累乘，轉送不增加移速與雙防。正式開戰後每十秒每隊額外掉落一個本場寶箱，沿用原本金幣開箱費用，同隊共享抽取；擊殺掉箱照常。自然怪前兩分鐘血攻照舊，之後時間加成逐步提高，十分鐘達血量 ×2.5、攻擊 ×1.75。怪物前三分鐘原速，之後逐步加速，十分鐘最高 +50%；轉送不額外加速。自然怪經驗前兩分鐘照舊，之後放緩至開場最高 2 倍；轉送怪給同時段自然怪 50% 經驗。陣亡無法復活；一方全滅會提前結算，否則十分鐘後比生還人數，再比擊殺數。")}${character?uiText("帶入目前角色的等級、裝備、精煉、卡片、寶石、技能、寵物及帳號加成；出發時鎖定配置，重新連線也不會改變本場能力。"):uiText("不帶入裝備與原角色配點，統一提供 Lv 99 屬性點與滿額技能點。")}${uiText("這場不計遠征進度與獎勵。換隊會與對方最後一位成員互換，並取消全員準備。")}</p>`:tripSummary(trip)}</div>${!pvp&&!raid&&!coop&&chooseTrip&&!leader?`<p class="party-note">${uiText("由隊長選擇地圖與難度。")}</p>`:""}</div>${stance}${roster}${pvp&&!character&&pvpBuild?`<p class="party-note">${escape(pvpBuild.summary())}</p>`:character?`<p class="party-note">${uiText("準備前可從「人物」調整原角色；出發後，本場配置固定。")}</p>`:""}<p class="party-note" role="status">${message}</p>${run?pendingBox(run):blocked?`<p class="error">${escape(blocked)}</p>`:""}${error?`<p class="error" role="alert">${escape(error)}</p>`:""}<details class="party-more"${more?" open":""}><summary>${uiText("其他加入方式")}</summary><div class="party-more-body"><label for="party-invite-link">${uiText("邀請連結")}</label><input id="party-invite-link" class="ro-input" value="${escape(partyInvitationURL(document.baseURI,room.code))}" readonly><p class="party-note">${uiText("不在南門的朋友開啟連結，選好自己的角色後就會加入。")}</p><label for="party-current-code">${uiText("房號")}</label><input id="party-current-code" class="ro-input" value="${escape(room.code)}" readonly></div></details></div>`;
+      const rushLabel=room.rushCode?`<strong class="party-rush-code">${uiText("房號 {0}",escape(room.rushCode))}</strong>`:"";
+      html=`<div class="standalone-party${raid?" raid-lobby":""}">${rushLabel}${full||raid||coop?"":`<p class="party-note">${uiText("點南門玩家即可邀請入隊。")}</p>`}<div class="party-trip"><div class="party-trip-text">${duel?`<strong>${uiText("1v1 決鬥 · ")}${uiText(PVP_MAP_NAME)}</strong><p class="party-note">${uiText("兩個角色在同一張地圖直接對打。各自先選 20 次技能卡、20 次本場寶箱卡，再按準備；雙方完成後倒數三秒開戰。沿用目前角色配置與技能欄限制；不刷怪、不在場升級。倒下即結束，三分鐘逾時比較剩餘血量比例，斷線超過 25 秒判負；本場選卡不寫回存檔。")}</p>`:pvp?`<strong>${pvpFormat(room)} ${uiText(pvpRulesName(room))} · ${uiText(PVP_MAP_NAME)}${uiText(" · 十分鐘生存戰")}</strong><p class="party-note">${uiText("各隊在獸人村獨立清怪；擊殺後三秒，怪物按當下數值增加血量 10%、攻擊 5% 後出現在對手場上；每次往返都會繼續累乘，轉送不增加移速與雙防。正式開戰後每十秒每隊額外掉落一個本場寶箱，沿用原本金幣開箱費用，同隊共享抽取；擊殺掉箱照常。自然怪前兩分鐘血攻照舊，之後時間加成逐步提高，十分鐘達血量 ×2.5、攻擊 ×1.75。怪物前三分鐘原速，之後逐步加速，十分鐘最高 +50%；轉送不額外加速。自然怪經驗前兩分鐘照舊，之後放緩至開場最高 2 倍；轉送怪給同時段自然怪 50% 經驗。陣亡無法復活；一方全滅會提前結算，否則十分鐘後比生還人數，再比擊殺數。")}${character?uiText("帶入目前角色的等級、裝備、精煉、卡片、寶石、技能、寵物及帳號加成；出發時鎖定配置，重新連線也不會改變本場能力。"):uiText("不帶入裝備與原角色配點，統一提供 Lv 99 屬性點與滿額技能點。")}${uiText("這場不計遠征進度與獎勵。換隊會與對方最後一位成員互換，並取消全員準備。")}</p>`:tripSummary(trip)}</div>${!pvp&&!raid&&!coop&&chooseTrip&&!leader?`<p class="party-note">${uiText("由隊長選擇地圖與難度。")}</p>`:""}</div>${stance}${roster}${pvp&&!character&&pvpBuild?`<p class="party-note">${escape(pvpBuild.summary())}</p>`:character?`<p class="party-note">${uiText("準備前可從「人物」調整原角色；出發後，本場配置固定。")}</p>`:""}<p class="party-note" role="status">${message}</p>${run?pendingBox(run):blocked?`<p class="error">${escape(blocked)}</p>`:""}${error?`<p class="error" role="alert">${escape(error)}</p>`:""}<details class="party-more"${more?" open":""}><summary>${uiText("其他加入方式")}</summary><div class="party-more-body"><label for="party-invite-link">${uiText("邀請連結")}</label><input id="party-invite-link" class="ro-input" value="${escape(partyInvitationURL(document.baseURI,room.code))}" readonly><p class="party-note">${uiText("不在南門的朋友開啟連結，選好自己的角色後就會加入。")}</p><label for="party-current-code">${uiText("房號")}</label><input id="party-current-code" class="ro-input" value="${escape(room.rushCode??room.code)}" readonly></div></details></div>`;
       buttons=[...away?[{label:uiText("回到隊友身邊"),primary:true,key:"rejoin",row:"main",disabled:!canRejoin(),run:rejoin}]:[],
         ...coop?.leader?[
           ...chooseTrip?[{label:uiText("選擇地圖"),key:"trip",row:"main",primary:!coop.canDepart,disabled:!coop.canPick,run:()=>pickTrip()}]:[],
@@ -565,12 +570,11 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
         ...!coop&&leader?[{label:pvp?uiText("開始 PVP"):uiText("出發"),primary:true,key:"start",row:"main",disabled:!ready||connection!=="online",run:()=>client.start()}]:[],
         {label:uiText("離開隊伍"),key:"leave",row:"quiet",run:leaveParty},{label:uiText("返回南門"),key:"close",row:"quiet",run:closeDialog}];
     }
-    if(!quickPending&&!room?.quickQueue&&!joining&&(!room||room.phase==="lobby"&&!room.warWaiting&&room.leader===client?.me&&room.members.length<=2)){
-      buttons.push({label:uiText("快速對戰"),key:"quick-pvp",row:!room&&!DUEL_UI_ENABLED?"pvp":room?.mode==="pvp"?"quick":"sub",run:chooseQuickPvp});
+    if(!rushPending&&!quickPending&&!room?.quickQueue&&!joining&&(!room||room.phase==="lobby"&&!room.warWaiting&&room.leader===client?.me&&room.members.length<=2)){
+      buttons.push({label:uiText("快速對戰"),key:"quick-pvp",row:room?.mode==="pvp"?"quick":"sub",run:chooseQuickPvp});
     }
     if(!joining&&PVP_FAIR_UI_ENABLED&&pvpBuild&&(room||selectedPvpRules==="fair")&&!pvpCharacterBattle(room)&&!buttons.some(button=>button.key==="build"))buttons.push({label:uiText("PVP 屬性／技能配點"),key:"build",row:"build",run:editPvpBuild});
-    showDialog(quickPending||room?.quickQueue?uiText("快速對戰"):isDuel(room)?uiText("1v1 決鬥"):room?.mode==="pvp"?`${pvpFormat(room)} ${uiText(pvpRulesName(room))}`:uiText("組隊"),html,buttons);
-    for(const radio of dialogRoot()?.querySelectorAll('[name="party-pvp-rules"]')??[])radio.onchange=()=>{if(!busy){selectedPvpRules=radio.value;render();}};
+    showDialog(rushPending&&!room?uiText("{0}v{1} 送怪戰",rushPending,rushPending):quickPending||room?.quickQueue?uiText("快速對戰"):isDuel(room)?uiText("1v1 決鬥"):room?.mode==="pvp"?`${pvpFormat(room)} ${uiText(pvpRulesName(room))}`:uiText("組隊"),html,buttons);
     const tank=dialogRoot()?.querySelector("[data-raid-tank]");
     if(tank)tank.onchange=()=>{raidTank=tank.checked;};
     const input=dialogRoot()?.querySelector("#party-room-code");
@@ -610,7 +614,6 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     for(const kind of ["main","quick","pvp","build","sub","quiet"])if(rows.has(kind))options.appendChild(rows.get(kind));
     const refocus=focus&&options?.querySelector(`[data-party-action="${focus}"]`);
     if(refocus&&!refocus.disabled)refocus.focus();
-    if(ruleFocus)dialogRoot()?.querySelector(`[name="party-pvp-rules"][value="${ruleFocus}"]`)?.focus();
   }
   window.addEventListener("hashchange",receiveInvitation);receiveInvitation();
   const stopCounting = subscribeBattleCount(config.serverUrl,onBattleCount,globalThis.EventSource,onWarNotice);
@@ -640,6 +643,13 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     open:openMenu,openDirectory,quickWait:directory.quickWait,
     toggleReady,rejoin,depart,pickTrip:()=>pickTrip(false),
     configurePvp:editPvpBuild,
+    enterMonsterRush(teamSize,rules,rushCode=null,onFailure){
+      if(!PVP_TEAM_SIZES.includes(teamSize)||client||room||api.busy)return false;
+      selectedPvpRules=PVP_FAIR_UI_ENABLED&&rules==="fair"?"fair":"character";
+      opened=true;more=false;invited=false;
+      void enter({trip:PVP_TRIP,mode:"pvp",teamSize,rushCode,onRushFailure:onFailure});
+      return true;
+    },
     quickPvp:chooseQuickPvp,
     chooseChallenge,
     // The party window's 退出: leaves and, if the menu is open, shows it without a party.
