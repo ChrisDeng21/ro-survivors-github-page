@@ -7,6 +7,19 @@ import {createGuildRental, applyGuildAttributes, applyGuildBoots, guildTownEquip
 import {canHoldGuildHammer, syncGuildOutfit} from "../ro-survivors-frontend-2026-12-02/standalone-guild-wearables.js";
 import {drawGuildNecklace, renderGuildArtifacts} from "../ro-survivors-frontend-2026-12-02/standalone-guild-artifact-fx.js";
 import {createSharedPartyLoot} from "../ro-survivors-frontend-2026-12-02/standalone-party-combat.js";
+import {bootMask} from "../ro-survivors-frontend-2026-12-02/standalone-boot-mask.js";
+
+test("Sleipnir uses original palette slots to protect mounts and clothing across dye colors",()=>{
+  const data=new Uint8ClampedArray([0,1,199,200,255,64,63,71,72,88].flatMap(index=>[index,0,0,255]));
+  data[7]=0; // transparent rider pixel
+  const mask=name=>Array.from(bootMask("parts/body_"+name+".json",{data}));
+  assert.deepEqual(mask("knight_peco_f"),[228,3]);
+  assert.deepEqual(mask("lord_knight_peco_m"),[228,3]);
+  assert.deepEqual(mask("crusader_f"),[64,0]);
+  assert.deepEqual(mask("wizard_f"),[160,0]);
+  assert.equal(bootMask("parts/body_thief_m.json",{data}),undefined);
+  assert.equal(bootMask("parts/equip/sh_knight_peco_f.json",{data}),undefined);
+});
 
 const server = Date.UTC(2026,0,1);
 const at = ms=>new Date(server+ms).toISOString();

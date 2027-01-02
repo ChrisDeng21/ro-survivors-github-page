@@ -963,7 +963,11 @@ export async function verifyGuilds({url,device,alice,bob,novice,newcomer,recruit
           ["knight_peco","f",18,-18],["knight_peco","m",22,-20],
           ["lord_knight_peco","f",22,-17],["lord_knight_peco","m",22,-18],
         ]) {
-          const {swing,back}=await boots(job,gender);
+          const {swing,back,profiles}=await boots(job,gender);
+          for (const {silver,unchanged} of profiles) {
+            assert.ok(silver>=6,job+" "+gender+" silver boot beyond wing: "+silver);
+            assert.ok(unchanged,job+" "+gender+" Peco feet");
+          }
           assert.deepEqual(swing,[[x,y]],job+" "+gender+" attacking");
           assert.deepEqual(back,[]);
         }

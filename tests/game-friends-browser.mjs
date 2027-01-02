@@ -274,6 +274,22 @@ async function device(url, viewport, hasTouch=false) {
           if (!sprite.guildOutfit) return null;
           const body=sprite.guildOutfit.parts.body;
           const ctx=body.canvas.getContext("2d");
+          // Sample the toe beyond the wing, then compare the mount's feet with
+          // the undressed sheet. The dressed sheet adds padding on both sides.
+          function profile(dir,heelX,heelY) {
+            const [id]=body.action("idle").dirs[dir][0];
+            const f=body.frames[id], raw=sheets.body.frames[id];
+            const source=sheets.body.canvas.getContext("2d");
+            const toe=dir===2 ? heelX-12 : -heelX+4;
+            const patch=ctx.getImageData(f.x+f.ox+toe,f.y+f.oy+heelY-3,8,6).data;
+            let silver=0;
+            for(let i=0;i<patch.length;i+=4) {
+              if(patch[i+3]===255 && patch[i]>150 && patch[i+2]>patch[i]) silver++;
+            }
+            const feet=(c,r)=>c.getImageData(r.x+r.ox-raw.ox,r.y+r.h-12,raw.w,12).data;
+            const original=feet(source,raw);
+            return {silver,unchanged:feet(ctx,f).every((v,i)=>v===original[i])};
+          }
           // Read the turquoise clasp in body coordinates, independent of atlas packing.
           function clasps(action,dir,step) {
             const [id]=body.action(action).dirs[dir][step];
@@ -286,7 +302,10 @@ async function device(url, viewport, hasTouch=false) {
             }
             return points;
           }
+          const heel=job==="knight_peco" ? (gender==="f"?[-17,-32]:[-6,-36])
+            : job==="lord_knight_peco" ? (gender==="f"?[-17,-28]:[-5,-20]) : null;
           return {
+            profiles:heel && [2,6].map(dir=>profile(dir,...heel)),
             ready:clasps("ready",7,5), opposite:clasps("ready",1,5),
             stride:clasps("walk",7,3), swing:clasps("attack2",7,5),
             front:clasps("idle",0,0), back:clasps("idle",4,0),

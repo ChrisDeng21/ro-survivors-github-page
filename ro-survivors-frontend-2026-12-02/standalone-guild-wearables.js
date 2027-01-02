@@ -174,8 +174,8 @@ function dressBody({body,bodyJob,gender},item) {
     c.clip();
     c.translate(x+ox,y+oy);
     if (item === 2629) belt(c,poses[id],gender);
-    else if (ankles) stirrups(c,body,ankles,id,poses[id]);
-    else fitBoots(c,f,x+pad,y,id,poses[id],bodyJob,gender);
+    else if (ankles) stirrups(c,body,ankles,id,poses[id],x+ox,y+oy);
+    else fitBoots(c,body,x+pad,y,id,poses[id],bodyJob,gender);
     c.restore();
   }
   return new body.constructor(c.canvas,{frames,actions:body.actions});
@@ -293,7 +293,8 @@ function silver(data,i) {
   const rgb = data[i] << 16 | data[i+1] << 8 | data[i+2];
   const value = (data[i]*3 + data[i+1]*6 + data[i+2]) / 10;
   const dye = enamel[rgb] ?? (value < 48 ? 0x373349 : value < 73 ? 0x595775 :
-    value < 95 ? 0x9298ad : value < 126 ? 0xc5d3e3 : value < 165 ? 0xe9eef6 : 0xfffbed);
+    value < 95 ? 0x868aa8 : value < 125 ? 0xb2bfd7 : value < 150 ? 0xd2e0f3 :
+    value < 185 ? 0xe9f0fa : value < 215 ? 0xf8fbff : 0xfffbed);
   data[i] = dye >> 16;
   data[i+1] = dye >> 8 & 255;
   data[i+2] = dye & 255;
@@ -380,7 +381,30 @@ const mountedBoots = {
   },
 };
 
-function stirrups(c,body,ankles,id,{action,dir,step}) {
+function marked(mask,pixel) {
+  return mask[pixel >> 3] & (1 << (pixel & 7));
+}
+
+// Work in the original body frame. The mount, reins and saddle use the
+// upper palette indices even when their RGB values match the rider's.
+function silverStirrup(c,body,f,ox,oy,x,y,side,front) {
+  if (!body.bootMask) return;
+  const left = Math.max(-f.ox, x-(front ? 8 : side===1 ? 18 : 6));
+  const top = Math.max(-f.oy, y-6);
+  const w = Math.min(f.w-f.ox, x+(front ? 8 : side===1 ? 6 : 18)+1)-left;
+  const h = Math.min(f.h-f.oy, y+(front ? 14 : 11))-top;
+  if (w <= 0 || h <= 0) return;
+  const image = c.getImageData(ox+left,oy+top,w,h);
+  for (let j=0; j<h; j++) {
+    const row = (f.y+f.oy+top+j)*body.canvas.width+f.x+f.ox+left;
+    for (let i=0; i<w; i++) {
+      if (marked(body.bootMask,row+i)) silver(image.data,(j*w+i)*4);
+    }
+  }
+  c.putImageData(image,ox+left,oy+top);
+}
+
+function stirrups(c,body,ankles,id,{action,dir,step},ox,oy) {
   // Right-facing frames mirror their opposite, except for the male knight's
   // seated poses. Those frames have their own entries.
   const mirror = dir > 4 && !ankles[id];
@@ -388,16 +412,30 @@ function stirrups(c,body,ankles,id,{action,dir,step}) {
   const point = ankles[frame];
   if (!point) return;
   const [x,y,other] = point;
-  wing(c,mirror ? -x-1 : x,y,dir > 4 ? -1 : 1);
+  const heel = mirror ? -x-1 : x;
+  const side = dir > 4 ? -1 : 1;
+  silverStirrup(c,body,body.frames[id],ox,oy,heel,y,side,other !== undefined);
+  if (other !== undefined) silverStirrup(c,body,body.frames[id],ox,oy,other,y,-1,true);
+  wing(c,heel,y,side);
   if (other !== undefined) wing(c,other,y,-1);
 }
 
 const robes = new Set(["priest","high_priest","wizard","high_wizard","professor",
   "crusader","soul_linker","gunslinger","alchemist","paladin"]);
 
+// In these diagonal idle frames the rear toe is higher than the normal
+// sole scan, sometimes joined to the front leg. [width from far edge,
+// cuff height from bottom] is shared by the mirrored pose.
+const raisedToes = {
+  archer_m:[10,23], thief_m:[14,22], merchant_m:[13,23], bard_m:[12,20],
+  hunter_m:[11,21], sniper_m:[11,21], swordsman_m:[12,23], swordsman_f:[12,19],
+  archer_f:[12,20], wizard_f:[14,21], priest_f:[15,20],
+};
+
 // Find the soles once per frame, not during animation. The gap between
 // the two legs can move substantially during a stride or a melee attack.
-function fitBoots(c,f,x,y,id,pose,job,gender) {
+function fitBoots(c,body,x,y,id,pose,job,gender) {
+  const f = body.frames[id], mask = body.bootMask, stride = body.canvas.width;
   const {w,h,ox,oy} = f;
   const {dir,action} = pose;
   const seated = action === "sit";
@@ -405,10 +443,21 @@ function fitBoots(c,f,x,y,id,pose,job,gender) {
   const image = c.getImageData(x,y,w,h);
   const {data} = image;
   const opaque = (a,b) => data[(b*w+a)*4+3] === 255;
+  // A knight's cape trim shares indices with the boot. At rest the
+  // standing male shows just the soles below it, the seated back hides both.
+  const knight = job === "knight" || job === "lord_knight";
+  const cape = knight && gender === "m" && action === "idle" && dir >= 3 && dir <= 5;
+  const toe = action === "idle" && (dir === 1 || dir === 7) && raisedToes[job+"_"+gender];
   const anchors = [];
-  function dye(a,b,top,sole) {
+  function dye(a,b,top,sole,raised=false) {
+    if (knight && seated && dir === 4) return;
+    if (cape) top = Math.max(top,h-11);
     for (let j = Math.max(0,top); j <= sole; j++) {
-      for (let i = a; i < b; i++) if (opaque(i,j)) silver(data,(j*w+i)*4);
+      const row = (f.y+j)*stride+f.x;
+      for (let i = a; i < b; i++) {
+        if (toe && !raised && (dir === 1 ? i : w-1-i) < toe[0]) continue;
+        if (opaque(i,j) && (!mask || marked(mask,row+i))) silver(data,(j*w+i)*4);
+      }
     }
   }
   const known = job === "swordsman" && gender === "m" && swordsmanBoots[id];
@@ -421,18 +470,27 @@ function fitBoots(c,f,x,y,id,pose,job,gender) {
   } else {
     const robe = robes.has(job) || (job === "mage" && gender === "m") ||
       (gender === "f" && ["swordsman","acolyte","gypsy"].includes(job));
-    const height = seated ? 8 : robe ? 11 : 17;
-    const bottom = new Int16Array(w).fill(-1);
-    let start = w, end = 0;
-    for (let i = 0; i < w; i++) {
-      for (let j = h-1; j >= Math.max(h-16,0); j--) {
-        if (!opaque(i,j)) continue;
-        bottom[i] = j;
-        start = Math.min(start,i);
-        end = i+1;
-        break;
+    const height = seated ? 8 : robe ? 11 : 15;
+    const bottom = new Int16Array(w);
+    let start, end;
+    function soles(filter) {
+      start = w;
+      end = 0;
+      bottom.fill(-1);
+      for (let i = 0; i < w; i++) {
+        for (let j = h-1; j >= Math.max(h-(cape ? 11 : 16),0); j--) {
+          if (!opaque(i,j) || (filter && !marked(filter,(f.y+j)*stride+f.x+i))) continue;
+          bottom[i] = j;
+          start = Math.min(start,i);
+          end = i+1;
+          break;
+        }
       }
     }
+    soles(mask);
+    // A floor-length robe can hide the entire shoe. Keep the wing tips
+    // beside the silhouette, but never recolor the covering fabric.
+    if (mask && end-start < 8) soles(null);
     if (end-start < 6) return;
     const mid = (start+end)/2;
     let split = Math.floor(mid), score = -Infinity;
@@ -444,6 +502,7 @@ function fitBoots(c,f,x,y,id,pose,job,gender) {
     const profile = dir === 2 || dir === 6;
     const separate = end-start >= 20 && (score > 3 || !profile && end-start >= 25);
     const sections = separate ? [[start,split,-1],[split,end,1]] : [[start,end,dir > 4 ? -1 : 1]];
+    const feet = [];
     for (const [a,b,side] of sections) {
       let sole = -1;
       for (let i = a; i < b; i++) sole = Math.max(sole,bottom[i]);
@@ -455,13 +514,26 @@ function fitBoots(c,f,x,y,id,pose,job,gender) {
         left = Math.min(left,i);
         right = i;
       }
-      if (right-left < 3) continue;
-      const center = Math.round((left+right)/2);
-      dye(Math.max(a,center-10), Math.min(b,center+11), sole-height+1, sole);
-      if (dir === 0 || dir === 4 || !separate || side === (dir > 4 ? -1 : 1)) {
-        anchors.push([center-ox+3*side,ankle-oy,side]);
-      }
+      // The toe of the far foot can peek out without a visible ankle.
+      // Include that toe, but stop before the trouser leg above it.
+      const narrow = right-left < 3;
+      const center = narrow ? Math.floor((a+b)/2) : Math.round((left+right)/2);
+      const cuff = narrow ? 8 : height;
+      dye(Math.max(a,center-10),Math.min(b,center+11),sole-cuff+1,sole);
+      feet.push([center-ox+3*side,ankle-oy,side]);
     }
+    if (dir === 0 || dir === 4 || feet.length < 2) anchors.push(...feet);
+    else {
+      const near = dir > 4 ? 0 : 1;
+      // Some poses cross their legs. Choose the lower heel when the
+      // nominal near ankle is a full shoe above the other one.
+      anchors.push(feet[near][1]+8 < feet[1-near][1] ? feet[1-near] : feet[near]);
+    }
+  }
+  if (toe) {
+    const [width,height] = toe;
+    const start = dir === 1 ? 0 : w-width;
+    dye(start,start+width,h-height,h-1,true);
   }
   c.putImageData(image,x,y);
   for (const point of anchors) wing(c,...point);
