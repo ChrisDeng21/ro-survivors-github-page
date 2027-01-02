@@ -54,6 +54,12 @@ try{
     });
    }else await page.locator('[data-town-service="pk-arena"]').click();
    await page.locator('#pka-entry[open]').waitFor();
+   const arena=page.getByRole('tab',{name:'PK 混戰'}),rush=page.getByRole('tab',{name:'送怪戰'});
+   assert.equal(await arena.getAttribute('aria-selected'),'true');
+   assert.ok(await page.locator('#pka-entry-rush').isHidden());
+   await rush.click();
+   assert.ok(await page.locator('#pka-entry-arena').isHidden());
+   assert.equal(await page.locator('#pka-entry-code').getAttribute('aria-describedby'),'pka-entry-rush-help');
    assert.deepEqual(await page.locator('[data-pka-rush]:enabled').allTextContents(),['1v1 送怪戰','2v2 送怪戰']);
    assert.equal(await page.locator('#pka-entry-rules').count(),0);
    const input=page.locator('#pka-entry-code'),join=page.locator(`[data-pka-rush="${duel?1:2}"]`);
@@ -67,6 +73,8 @@ try{
      await join.click();
      await page.locator('#pka-entry[open] #pka-entry-note').filter({hasText:'房間已滿'}).waitFor();
      assert.equal(await input.inputValue(),'滿房測試');
+     assert.equal(await rush.getAttribute('aria-selected'),'true');
+     assert.ok(await page.locator('#pka-entry-arena').isHidden());
      assert.equal(app.rooms.size,0);
     }
     await input.fill(duel?'':'波利  ８８a');
