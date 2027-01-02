@@ -387,7 +387,7 @@ export function createPartyServer({battleEntry=null,guildWar=null,artifactServic
       origin==="https://"+request.headers.host;
     // A separate dashboard origin cannot join rooms, play, or redeem game
     // tickets. Each admin read/write consumes a new, short-lived capability.
-    const manager=path==="/guild-war/control"?guildWar?.arena:path==="/pk-arena/control"?pkArena:bossEvents.find(event=>path===event.path+"/control")?.boss;
+    const manager=path==="/guild-war/control"?guildWar?.arena:path==="/pk-arena/control"?pkArena:path==="/battle-entry/control"?entry?.control:bossEvents.find(event=>path===event.path+"/control")?.boss;
     const admin=!!manager?.manage && !!guildWar?.redeemAdmin;
     const adminOrigin=admin && (origin===guildWar.adminOrigin && !!origin ||
       allowLocal && allowedOrigin(origin));
@@ -943,6 +943,7 @@ export function createPartyServer({battleEntry=null,guildWar=null,artifactServic
       war?.close();
       arena?.close();
       pk?.close();
+      entry?.close();
       clearInterval(worldBossSave);
       clearInterval(worldBossStream);
       for(const unsubscribe of unsubscribeBosses)unsubscribe?.();
