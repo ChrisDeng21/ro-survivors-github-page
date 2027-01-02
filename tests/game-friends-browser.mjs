@@ -316,6 +316,19 @@ async function device(url, viewport, hasTouch=false) {
           function sides(action,dir) {
             return body.action(action).dirs[dir].map((_,i)=>wingSides(action,dir,i));
           }
+          // The female wizard's raised boot and partially covered profile
+          // toes fall outside the generic scan from the lowest sole.
+          function wizardToes() {
+            const samples=[[0,3,-5,-10],[1,0,-9,-11],[1,0,-5,3],[2,0,-12,-1],[2,4,-9,-3]];
+            return samples.flatMap(([dir,step,x,y])=>{
+              const pixel=(d,dx)=>{
+                const [id]=body.action("walk").dirs[d][step];
+                const f=body.frames[id];
+                return Array.from(ctx.getImageData(f.x+f.ox+dx,f.y+f.oy+y,1,1).data);
+              };
+              return dir ? [pixel(dir,x),pixel(8-dir,-1-x)] : [pixel(dir,x)];
+            });
+          }
           // A covered pose must match the undressed sprite, even in the
           // transparent side margins where the wings would normally extend.
           function unchanged(action,dir,step=0) {
@@ -343,6 +356,7 @@ async function device(url, viewport, hasTouch=false) {
             rearStride:[3,4,5].every(dir=>unchanged("walk",dir,2)),
             walks:body.action("walk").dirs.map((_,dir)=>sides("walk",dir)),
             walkPoints:body.action("walk").dirs.map((seq,dir)=>seq.map((_,i)=>clasps("walk",dir,i))),
+            wizardToes:job==="wizard" && gender==="f" ? wizardToes() : undefined,
             toe:[1,7].map(d=>[unchanged("walk",d,0),unchanged("walk",d,2)]),
             idleSides:[1,7].map(d=>wingSides("idle",d,0)),
             readySides:[1,5].map(d=>sides("ready",d)),

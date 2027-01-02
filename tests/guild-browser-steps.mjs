@@ -952,13 +952,19 @@ export async function verifyGuilds({url,device,alice,bob,novice,newcomer,recruit
       assert.equal(await active(a),undefined);
       if (id===2410) {
         const boots=(job,gender)=>b.evaluate(([job,gender])=>window.guildBootLooks(job,gender),[job,gender]);
+        function checkStride(walks,counts,name) {
+          assert.equal(walks.length,8);
+          for (const [dir,steps] of walks.entries()) {
+            assert.deepEqual(steps.map(frame=>frame.length),Array(8).fill(counts[dir]),name+" walk "+dir);
+          }
+        }
         for (const job of ["crusader","paladin"]) {
           for (const gender of ["f","m"]) {
             assert.equal(await boots(job+"_peco",gender),null,job+" "+gender+" mounted");
             const {front,walks,originalIdle,originalBack}=await boots(job,gender);
             assert.ok(originalIdle[4] && originalBack,job+" "+gender+" behind cape");
             assert.ok(front.length,job+" "+gender+" idle on foot");
-            assert.deepEqual(walks.flat(2),[],job+" "+gender+" throughout walk");
+            checkStride(walks,[2,1,1,0,0,0,1,1],job+" "+gender);
           }
         }
         const mage=await boots("mage","m");
@@ -967,7 +973,11 @@ export async function verifyGuilds({url,device,alice,bob,novice,newcomer,recruit
         assert.deepEqual(mage.walks.flat(2),[],"no wings throughout the male mage walk");
         assert.deepEqual(mage.toe,[[true,false],[true,false]],"exposed toes still change color");
         assert.ok(mage.swing.length && (await boots("mage","f")).stride.length);
-        assert.deepEqual((await boots("wizard","f")).walks.flat(2),[],"no wings throughout female wizard walk");
+        const wizard=await boots("wizard","f");
+        checkStride(wizard.walks,[2,1,0,0,0,0,0,1],"female wizard");
+        for (const [r,g,b,a] of wizard.wizardToes) {
+          assert.ok(a===255 && b>g && g>r && r>=130 && r<225,"silver wizard toe without white flash");
+        }
         for (const [job,gender] of [["lord_knight","f"],["swordsman","m"],["priest","m"],["gypsy","f"]]) {
           const {walkPoints}=await boots(job,gender);
           for (const [dir,frames] of walkPoints.entries()) {
