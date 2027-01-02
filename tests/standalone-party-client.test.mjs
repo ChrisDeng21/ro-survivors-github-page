@@ -244,6 +244,31 @@ test("browser transport connects three guests, relays combat, and rejoins its or
   assert.deepEqual(events.flat().filter(e=>["fatal","error"].includes(e.kind)),[]);
 });
 
+test("a removed member hears why and does not reconnect; older services do not offer it",async t=>{
+  const app=createPartyServer(),url=await app.listen();t.after(()=>app.close());
+  const errors=[[],[]],opened=[0,0];
+  const socketFor=index=>class extends WebSocket {constructor(url){super(url,{origin:"http://127.0.0.1"});opened[index]++;}};
+  const make=async(index,code,WebSocketImpl=socketFor(index))=>{
+    const client=await openParty({serverUrl:url,profile:profile(["甲","乙"][index]),code,WebSocketImpl,onError:reason=>errors[index].push(reason)});
+    t.after(()=>client.close());await until(()=>client.online);return client;
+  };
+  const a=await make(0,null),b=await make(1,a.room.code);
+  await until(()=>a.room.members.length===2&&a.room.members.every(m=>m.online));
+  assert.equal(a.supportsRemoval,true);
+  a.removeMember(2);await until(()=>errors[0].length);
+  assert.deepEqual(errors[0],["member_online"]);assert.equal(b.online,true);
+  a.removeMember(2,true);await until(()=>b.closed);
+  await until(()=>a.room.members.length===1);
+  await new Promise(resolve=>setTimeout(resolve,700));
+  assert.deepEqual(errors[1],["removed"]);assert.equal(opened[1],1);
+  await assert.rejects(make(1,a.room.code),{message:"removed"});
+  class OlderService extends WebSocket {
+    constructor(url){super(url,{origin:"http://127.0.0.1"});}
+    addEventListener(type,listener){super.addEventListener(type,type!=="message"?listener:event=>{const {removeOnline,...message}=JSON.parse(event.data);listener({data:JSON.stringify(message)});});}
+  }
+  assert.equal((await make(1,null,OlderService)).supportsRemoval,false);
+});
+
 test("350% parties relay a full horde in order without duplicating rewards or hits", async t => {
   const app = createPartyServer(), url = await app.listen();
   t.after(() => app.close());

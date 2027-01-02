@@ -76,6 +76,7 @@
     "test:world-boss:load": "node tests/world-boss-arena-load.mjs",
     "test:raid": "node --test tests/dark-lord-raid.test.mjs && node tests/dark-lord-raid-browser.mjs",
     "test:captain": "node --test tests/standalone-town-captain.test.mjs && node tests/standalone-captain-browser.mjs",
+    "test:party:remove": "node tests/party-remove-browser.mjs",
     "test:party:snake": "node tests/standalone-party-snake-browser.mjs",
     "test:party:garm": "node tests/standalone-party-garm-browser.mjs",
     "test:party:castle": "node tests/standalone-party-castle-story-browser.mjs",

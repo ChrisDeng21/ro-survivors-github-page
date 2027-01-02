@@ -237,10 +237,10 @@ export function createPartyDirectory(ctx){
       const tripTools=`<div class="pd-edit">${edit}${!full?action("share",navigator.share?uiText("分享邀請"):uiText("複製邀請")):""}</div>`;
       const rows=ordered.map(m=>{
         const armed=state.armedRemoval===m.mid;
-        const remove=!m.online&&enabled&&state.canRemove
-          ?btn("remove",armed?uiText("確定移出？"):uiText("移出隊伍"),"sg-btn party-remove","",`data-party-remove="${m.mid}" aria-label="${escape(uiText(armed?"再按一次將 {0} 移出隊伍":"將 {0} 移出隊伍",m.name))}"`):"";
+        const remove=enabled&&state.canRemove(m)
+          ?btn("remove",armed?uiText("確定移出？"):uiText("移出隊伍"),`sg-btn party-remove${armed?" armed":""}`,"",`data-party-remove="${m.mid}" aria-label="${escape(uiText(armed?"再按一次將 {0} 移出隊伍":"將 {0} 移出隊伍",m.name))}"`):"";
         const status=!m.online?uiText("重新連線中"):m===leader&&!coop.raid?uiText("隊長"):m.ready?(m.raidTank?uiText("坦克 · 已準備"):uiText("已準備")):uiText("未準備");
-        return `<li>${person(m,m===leader,remove||status)}</li>`;
+        return `<li>${person(m,m===leader,m.online?status+remove:remove||status)}</li>`;
       }).join("");
       const empty=`<div class="rx-person pd-vacancy">${emptySlot()}<span class="sg-name">${uiText("空位")}</span><span class="sg-meta">${uiText("等待加入")}</span></div>`;
       const roster=`<div class="rx-crew pd-crew${coop.raid?" pd-raid":""}"><ul class="party-members" style="--occupied:${ordered.length}">${rows}</ul>${empty.repeat(Math.max(0,limit-ordered.length))}</div>`;
@@ -388,7 +388,7 @@ export function createPartyDirectory(ctx){
       "quick-party":()=>ctx.quick(quickPartyTrip(stage)),
       posted:()=>{posted=true;render();},overview:()=>{posted=false;render();},
       "toggle-open":node=>{if(ctx.setOpen(!room.open,!!room.review))node.disabled=true;},
-      remove:node=>ctx.removeOffline(Number(node.dataset.partyRemove)),
+      remove:node=>ctx.removeMember(Number(node.dataset.partyRemove)),
       trip:()=>ctx.pickTrip(),leave:ctx.leave,ready:ctx.ready,start:coop?.raid?ctx.startRaid:ctx.depart,
       share:ctx.share,"quick-pvp":ctx.quickPvp,
       admit:node=>{if(ctx.admit(node.dataset.admit,true))node.disabled=true;},

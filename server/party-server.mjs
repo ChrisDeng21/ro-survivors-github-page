@@ -79,7 +79,7 @@ export function createPartyServer({battleEntry=null,guildWar=null,artifactServic
   // means loading the game, picking the character and walking to the south gate.
   const graceOf = (room,member) => room.phase==="running" || member?.hunting || room.quickQueue&&member?.everConnected ? Math.max(reconnectMs,runReconnectMs) : reconnectMs;
   const sameToken = (a,b) => typeof a === "string" && typeof b === "string" && /^[A-Za-z0-9_-]{32}$/.test(b) && a.length === b.length && timingSafeEqual(Buffer.from(a),Buffer.from(b));
-  const errors = { unauthorized:401, bad_request:400, missing:404, full:409, started:409, not_open:409, name_taken:409, capacity:503, rate:429, upgrade_required:426, quick_cancelled:409 };
+  const errors = { unauthorized:401, bad_request:400, missing:404, full:409, started:409, not_open:409, name_taken:409, removed:403, capacity:503, rate:429, upgrade_required:426, quick_cancelled:409 };
   const fail = code => { throw Object.assign(Error(code),{code}); };
   const live = member => member?.ws?.readyState === WebSocket.OPEN;
   function send(member, message) {
@@ -306,14 +306,26 @@ export function createPartyServer({battleEntry=null,guildWar=null,artifactServic
     return null;
   }
   // A member who closed the game would hold the others back until the slot expires.
-  function removeOffline(room,member,mid) {
+  // The leader can also remove someone who is still here (online:true). That character
+  // cannot return to this party. Without the flag a member who reconnected just
+  // before the tap stays, as does everyone an older page asks to remove.
+  function removeMember(room,member,mid,online) {
     if(partyDecider(room.leader,[...room.members.values()].map(m=>({mid:m.mid,online:live(m)})))!==member.mid)return "leader_only";
     const other=room.members.get(mid);
     if(!other)return "member_gone";
+    const chosen=online===true&&room.mode!=="pvp"&&other!==member;
+    if(chosen){
+      if(member.mid!==room.leader)return "leader_only";
+      if(playing(other)||live(other)&&other.hunting)return "member_hunting";
+    }
     // Their party connection can drop alone while they still fight on the shared map.
-    if(live(other)||playing(other))return "member_online";
-    log(`party removed room=${room.code} mid=${other.mid} by=${member.mid} phase=${room.phase}`);
+    else if(live(other)||playing(other))return "member_online";
+    log(`party removed room=${room.code} mid=${other.mid} by=${member.mid} phase=${room.phase}${chosen?" chosen":""}`);
+    if(chosen)(room.removed??=new Set()).add(other.profile.name.toLowerCase());
+    const ws=other.ws;
     remove(room,other);
+    // Pages that do not know the reason treat 1008 as an ended session and stop reconnecting.
+    ws?.close(1008,"removed");
     return null;
   }
   function startRoom(room) {
@@ -633,6 +645,7 @@ export function createPartyServer({battleEntry=null,guildWar=null,artifactServic
         if(!match)fail("missing");
         room=rooms.get(match[1]);if(!room)fail("missing");
       }
+      if(room.removed?.has(profile.name.toLowerCase()))fail("removed");
       if(isDuel(room)&&(!Array.isArray(value.capabilities)||!value.capabilities.includes(DUEL_CAPABILITY)))fail("upgrade_required");
       if(room.mode==="pvp"&&(!Array.isArray(value.capabilities)||!value.capabilities.includes(PVP_CAPABILITY)))fail("upgrade_required");
       if(room.version!==version||room.mode==="pvp"&&(!Array.isArray(value.capabilities)||!value.capabilities.includes("pvp-preparation-v1")))fail("upgrade_required");
@@ -713,12 +726,14 @@ export function createPartyServer({battleEntry=null,guildWar=null,artifactServic
         if(war&&room.mode==="coop")ws.warKey=opaque();
         // A member whose connection was down at the start still has a ticket to use.
         const hunt=member.hunting&&groundOf(member)?.unused(member.hunting.ticket)?{hunt:member.hunting}:{};
-        clearTimeout(helloTimer);send(member,{t:"welcome",me:member.mid,room:view(room),...protection,...inDungeon?{dungeon:member.dungeon}:{},...artifacts&&fair(room)?{battlePass:true}:{},...hunt,warKey:ws.warKey,reconnectMs,runReconnectMs:graceOf({phase:"running"}),again:true,away:true,quickPvp:true,pvpRulesVersion:PVP_RULES_VERSION});announce(room);return;
+        clearTimeout(helloTimer);send(member,{t:"welcome",me:member.mid,room:view(room),...protection,...inDungeon?{dungeon:member.dungeon}:{},...artifacts&&fair(room)?{battlePass:true}:{},...hunt,warKey:ws.warKey,reconnectMs,runReconnectMs:graceOf({phase:"running"}),again:true,away:true,removeOnline:true,quickPvp:true,pvpRulesVersion:PVP_RULES_VERSION});announce(room);return;
       }
       if(member.ws!==ws){
         if(packet.t==="leave"&&member.movedTo){const next=member.movedTo;if(!next.member.ws&&rooms.get(next.room.code)===next.room)remove(next.room,next.member);}
         ws.close(PARTY_CLOSE.replaced,"replaced");return;
       }
+      // Packets already on their way when the leader removed this member.
+      if(room.members.get(member.mid)!==member)return;
       if(limited(`messages:${member.token}`,1,240,1000) || limited(`bytes:${member.token}`,raw.length,2097152,1000)){ws.close(PARTY_CLOSE.rate,"rate limit");return;}
       member.lastSeenAt=now();
       const reject=reason=>send(member,{t:"error",error:reason});
@@ -819,7 +834,7 @@ export function createPartyServer({battleEntry=null,guildWar=null,artifactServic
       if(room.phase!=="lobby")return reject("already_running");
       if(packet.t==="rejoin"||packet.t==="kick"){
         if(room.quickQueue)return reject("quick_wait");
-        const refused=packet.t==="kick"?removeOffline(room,member,packet.mid):room.mode==="pvp"?"nobody_hunting":rejoinHunt(room,member,packet.power);
+        const refused=packet.t==="kick"?removeMember(room,member,packet.mid,packet.online):room.mode==="pvp"?"nobody_hunting":rejoinHunt(room,member,packet.power);
         if(refused)reject(refused);
         return;
       }
