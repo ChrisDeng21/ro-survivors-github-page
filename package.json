@@ -39,6 +39,7 @@
     "test:skill-test": "node tests/skill-test-browser.mjs",
     "test:skill-seals": "node --test tests/standalone-skill-seals.test.mjs && node tests/skill-seals-browser.mjs",
     "test:revive": "node --test tests/standalone-revive-perk.test.mjs && node tests/revive-perk-browser.mjs",
+    "test:wall-buff": "node tests/wall-buff-browser.mjs",
     "test:boss-effects": "node --test tests/boss-effects.test.mjs && node tests/boss-effects-browser.mjs",
     "test:battle-quiz": "node --test tests/battle-quiz.test.mjs && node tests/battle-quiz-browser.mjs",
     "test:guild-war": "node scripts/build-guild-war-catalog.mjs --check && node tests/game-friends-browser.mjs --guilds --war",
