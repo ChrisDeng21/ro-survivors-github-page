@@ -708,6 +708,8 @@ export default {
   "隊友都已經回來了，全員準備後可以一起出發。": "Todos voltaram. Confirmem para partir juntos.",
   "這位隊友還在線上，無法移出隊伍。": "Esse jogador está online e não pode ser removido.",
   "這位隊友已經不在隊伍中。": "Esse jogador já saiu do grupo.",
+  "這位隊友還在戰場上，無法移出隊伍。": "Esse jogador ainda está em batalha e não pode ser removido.",
+  "你已被隊長移出這支隊伍，無法再次加入。": "O líder removeu você deste grupo. Não é possível entrar de novo.",
   "還有隊友在世界王戰場，等所有人回來並準備後再出發。": "Ainda há aliados enfrentando o chefe mundial. Espere todos voltarem e confirmarem.",
   "房間已滿。": "Sala cheia.",
   "這一隊已有兩人，請選擇另一隊。": "Essa equipe já tem 2 pessoas. Escolha a outra.",

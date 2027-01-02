@@ -1,43 +1,35 @@
 {
   "2.18.1": {
     "en": [
-      "[New] Once the battle server is updated, you can open or join a room from the Monster Rush tab at the South Gate’s PK Arena Manager. Choose the same mode (1v1 or 2v2) and enter the same room code to play together.",
       "[New] Renting Sleipnir leaves a trail of feathers as you move. Characters in the Swordsman, Acolyte and Merchant job lines still wield a rented Mjolnir. For other jobs, it floats beside you while you keep your usual weapon.",
-      "[Improvement] In large expeditions on desktop, the boss panel shows the remaining burn damage, bleed damage per second and poison stacks from your attacks. These details are hidden on mobile.",
+      "[Change] The Chronicler of Deeds now offers one more level of Reroll deck, Reroll card, Banish, Banish card improvement and Focus. Each upgrade gives you one extra use per run.",
       "[Fix] Opening the character window, talking to the Expedition Captain or reselecting the same party settings no longer clears your ready status. After a brief disconnect, you’ll be ready again if the party’s objective hasn’t changed.",
-      "[Fix] Fixed an issue that could leave your previous slot reserved when you challenged a World Boss again after dying. If your appearance data blocks entry to the multiplayer battle, the game retries once with a default look.",
-      "[Fix] The Swordsman talents Wall and Last Breath now use their own buff icons and names. Last Breath and Endure appear separately.",
-      "[Fix] Fixed how winged boots appear while mounted. View gear no longer lists rented artifacts as regular gear or counts them toward Gearscore.",
+      "[Fix] Fixed an issue that could leave your previous slot reserved when you challenged a World Boss again after dying.",
+      "[Fix] The Swordsman talents Wall and Last Breath now use their own buff icons and names.",
       "[Fix] Characters no longer stop partway to an NPC when the frame rate is low."
     ],
     "es": [
-      "[Nuevo] Tras la actualización del servidor de combate, podrás crear una sala o unirte a una desde la pestaña «Envío de monstruos» del Encargado de la Arena PK en la Puerta Sur. Para jugar juntos, elige el mismo modo (1v1 o 2v2) y usa el mismo código de sala que los demás.",
       "[Nuevo] Al alquilar Sleipnir, dejas un rastro de plumas al moverte. Si alquilas Mjolnir, el martillo flota a tu lado y conservas tu arma habitual, salvo en las ramas de Espadachín, Acólito y Mercader.",
-      "[Mejora] En las grandes expediciones en ordenador, el panel del jefe muestra el daño de quemadura que te queda por infligir, el daño de sangrado por segundo y las acumulaciones de veneno que has aplicado. Estos datos no se muestran en móviles.",
+      "[Cambio] El Cronista de hazañas ofrece un nivel más de «Reroll deck», «Reroll card», «Banish», «Banish card improvement» y «Focus». Cada mejora te da un uso adicional por partida.",
       "[Arreglo] Ya no pierdes el estado de preparado al abrir la ventana del personaje, hablar con el Capitán de expedición o repetir los mismos ajustes del grupo. Tras una breve desconexión, vuelves a estar listo si el objetivo del grupo no ha cambiado.",
-      "[Arreglo] Se corrigió un error que podía dejar tu plaza anterior reservada al volver a desafiar al jefe mundial tras morir. Si los datos de tu apariencia impiden entrar en la batalla multijugador, el juego lo intenta una vez más con la apariencia básica.",
-      "[Arreglo] Los talentos de Espadachín «Muro» y «Último aliento» ya tienen sus propios iconos y nombres en la barra de efectos. «Último aliento» y «Aguante» se muestran por separado.",
-      "[Arreglo] Se corrigió la apariencia de las botas aladas al usar una montura. «Ver equipo» ya no muestra los artefactos alquilados como equipo normal ni los incluye en la puntuación de equipo.",
+      "[Arreglo] Se corrigió un error que podía dejar tu plaza anterior reservada al volver a desafiar al jefe mundial tras morir.",
+      "[Arreglo] Los talentos de Espadachín «Muro» y «Último aliento» ya tienen sus propios iconos y nombres en la barra de efectos.",
       "[Arreglo] El personaje ya no se detiene de camino a un NPC cuando la tasa de fotogramas es baja."
     ],
     "pt-BR": [
-      "[Novo] Após a atualização do servidor de batalha, você poderá criar ou entrar em uma sala na aba “Envio de monstros” do Gerente da Arena PK no Portão Sul. Para jogar juntos, escolham o mesmo modo (1v1 ou 2v2) e usem o mesmo código de sala.",
       "[Novo] Ao alugar Sleipnir, você deixa um rastro de penas ao se mover. Se alugar Mjolnir, o martelo flutua ao seu lado e você mantém sua arma habitual, exceto nas classes de Espadachim, Noviço e Mercador e suas evoluções.",
-      "[Melhoria] Nas grandes expedições no computador, o painel do chefe mostra o dano restante de queimadura, o dano de sangramento por segundo e as cargas de veneno dos seus ataques. Esses dados não aparecem no celular.",
+      "[Ajuste] O Cronista de Feitos oferece mais um nível de “Reroll deck”, “Reroll card”, “Banish”, “Banish card improvement” e “Focus”. Cada melhoria concede um uso extra por partida.",
       "[Correção] Abrir a janela do personagem, falar com o Capitão da Expedição ou repetir as mesmas configurações do grupo não cancela mais o estado de pronto. Após uma breve desconexão, você volta a ficar pronto se o objetivo do grupo não mudou.",
-      "[Correção] Corrigido um problema que podia deixar a vaga anterior reservada ao enfrentar o chefe mundial de novo após morrer. Se os dados da aparência impedirem a entrada na batalha multijogador, o jogo tenta mais uma vez com a aparência padrão.",
-      "[Correção] Os talentos de Espadachim “Muralha” e “Último Suspiro” agora têm ícones e nomes próprios na barra de efeitos. “Último Suspiro” e “Vigor” aparecem separadamente.",
-      "[Correção] Corrigida a aparência das botas aladas ao usar uma montaria. “Ver equipamentos” não mostra mais artefatos alugados como equipamentos comuns nem os inclui na pontuação de equipamento.",
+      "[Correção] Corrigido um problema que podia deixar a vaga anterior reservada ao enfrentar o chefe mundial de novo após morrer.",
+      "[Correção] Os talentos de Espadachim “Muralha” e “Último Suspiro” agora têm ícones e nomes próprios na barra de efeitos.",
       "[Correção] O personagem não para mais no caminho até um NPC quando a taxa de quadros está baixa."
     ],
     "ja": [
-      "[新規] モンスター送り戦　戦闘サーバーの更新後、南門の「PKアリーナ管理人」に話しかけると、専用タブからルームを作成したり、既存のルームに参加したりできます。同じモード（1v1または2v2）を選び、同じルーム番号を入力すると対戦できます。",
       "[新規] アーティファクトの演出　スレイプニールをレンタルすると、歩いた跡に羽が舞います。ソードマン・アコライト・マーチャント系以外の職業でミョルニールをレンタルすると、元の武器を持ったまま、ハンマーがそばに浮かびます。",
-      "[改善] 大型遠征　PC版ではボスのパネルで、自分が与えた火傷の残りダメージ、出血の秒間ダメージ、毒の重複数を確認できます。スマホ版では表示されません。",
+      "[調整] 偉業の記録者　「リロール(全体)」「リロール(1枚)」「除外」「強化除外」「フォーカス」をそれぞれもう一段階強化できます。強化した項目は、ランごとにもう一回使えます。",
       "[修正] パーティの準備　キャラクター画面を開いたとき、遠征隊長と話したとき、リーダーが同じ設定を選び直したときに準備が解除されなくなりました。短時間の切断後も、パーティの目標が変わっていなければ再接続時に準備完了に戻ります。",
-      "[修正] ワールドボス　戦闘不能後に再挑戦すると、前回の参加枠が残ることがある不具合を修正しました。外見データが原因でマルチプレイの戦場に入れない場合は、標準の外見で一度だけ再試行します。",
-      "[修正] ソードマンのタレント　「壁」と「最後の息」のバフにそれぞれ専用のアイコンと名前を表示します。「最後の息」と「インデュア」は別々に表示されます。",
-      "[修正] アーティファクトの外見　騎乗中の翼付きブーツの表示を修正しました。「装備を見る」ではレンタル中のアーティファクトを通常装備として表示せず、装備スコアの計算からも除外します。",
+      "[修正] ワールドボス　戦闘不能後に再挑戦すると、前回の参加枠が残ることがある不具合を修正しました。",
+      "[修正] ソードマンのタレント　「壁」と「最後の息」のバフにそれぞれ専用のアイコンと名前を表示します。",
       "[修正] キャラクターの移動　フレームレートが低いときに、NPCへ向かう途中で立ち止まってしまう不具合を修正しました。"
     ]
   },

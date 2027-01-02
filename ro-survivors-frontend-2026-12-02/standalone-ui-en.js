@@ -706,6 +706,8 @@ export default {
   "隊友都已經回來了，全員準備後可以一起出發。": "Everyone is back. You can depart together once all are ready.",
   "這位隊友還在線上，無法移出隊伍。": "This player is still online and can't be removed.",
   "這位隊友已經不在隊伍中。": "This player is no longer in the party.",
+  "這位隊友還在戰場上，無法移出隊伍。": "This player is still in battle and can't be removed.",
+  "你已被隊長移出這支隊伍，無法再次加入。": "The leader removed you from this party. You can't rejoin it.",
   "還有隊友在世界王戰場，等所有人回來並準備後再出發。": "Some members are still at the world boss. Wait until everyone is back and ready.",
   "房間已滿。": "The room is full.",
   "這一隊已有兩人，請選擇另一隊。": "That team already has two players. Choose the other one.",

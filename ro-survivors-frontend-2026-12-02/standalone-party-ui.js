@@ -162,12 +162,16 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
   const huntingStage=()=>room?.members.find(member=>member.hunting&&member.online)?.where;
   // Back to their map with a new ticket; the answer arrives through onHunt.
   function rejoin(){error="";return canRejoin()&&client.rejoinHunt(pkPower(huntingStage()));}
-  // Removing an offline member takes two taps, like leaving: the first arms it.
+  // The leader can remove anyone who is not out fighting. When the leader is
+  // offline, the first member online can only remove those who are offline too.
+  const canRemove=member=>partyDecider(room.leader,room.members)===client?.me&&(!member.online||
+    client.supportsRemoval&&room.mode!=="pvp"&&room.leader===client.me&&member.mid!==client.me&&!member.hunting);
+  // Removing a member takes two taps, like leaving: the first arms it.
   let armedRemoval=0,armedTimer=0;
-  function removeOffline(mid){
+  function removeMember(mid){
     clearTimeout(armedTimer);
     if(armedRemoval!==mid){armedRemoval=mid;armedTimer=setTimeout(()=>{armedRemoval=0;render();},4000);}
-    else{armedRemoval=0;error="";client?.removeOffline(mid);}
+    else{armedRemoval=0;error="";client?.removeMember(mid,!!room?.members.find(member=>member.mid===mid)?.online);}
     render();
   }
   // Shared hunts, raids and PvP have their own preparation and role selection.
@@ -257,8 +261,11 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
   }
   const updateButton=()=>{syncQuickButton();button.textContent=room?`${isDuel(room)?uiText("決鬥"):room.mode==="pvp"?"PVP":uiText("組隊")} ${room.members.length}/${partyRoomLimit(room)}`:uiText("組隊");changed();};
   function showFailure(reason){
-    if((departure||proposal)&&!interactionBlocked())opened=true;
+    const removed=reason==="removed"&&!!client;
+    if((departure||proposal||removed)&&!interactionBlocked())opened=true;
     clearDeparture();clearProposal();
+    // Nothing is left to return to: show the reason above the no-party menu.
+    if(removed){directory.reset();client=null;room=null;notice="";more=false;}
     error=reason==="not_ready"&&isRaidStage(room?.trip?.stage)?uiText("請確認所有隊員都已連線並準備。"):partyErrorText(reason);
     updateButton();
     if(!destroyed)render();else onError(error);
@@ -267,11 +274,11 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     serverUrl:config.serverUrl,profile,characters,switchCharacter,poring,peers,invite,
     jobName,drawPortrait,showDialog,dialogRoot,canStart,tripName:trip=>tripName(trip),
     stageInfo:stageInfo??(id=>({id,name:stageName?.(id)??id})),
-    removeOffline,render,tripSummary,pendingBox,close:closeDialog,ready:toggleReady,
+    removeMember,render,tripSummary,pendingBox,close:closeDialog,ready:toggleReady,
     // Public rooms use the destination's limit. Private groups can gather for
     // a raid before selecting a destination.
     enter:options=>enter({...options,seats:options.open||options.listingId?0:RAID_LIMIT}),
-    leave:leaveParty,depart,share:shareInvitation,quickPvp:chooseQuickPvp,
+    leave:leaveParty,depart,quickPvp:chooseQuickPvp,
     startRaid:()=>client?.start(),setTank:value=>{raidTank=value;},
     pickTrip:chooseTrip?()=>pickTrip(true):null,
     clearMessage:()=>{error=notice="";},
@@ -288,6 +295,9 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     onRoom:value=>{const wasQueued=!!room?.quickQueue;
       if(!isRaidStage(value.trip?.stage) || value.code!==room?.code || value.phase!==room?.phase)raidTank=false;
       if(!proposal&&room?.members.length!==value.members.length)notice="";
+      // Confirming applies to what the button said: start over when they come or go.
+      const was=room?.members.find(member=>member.mid===armedRemoval)?.online;
+      if(armedRemoval&&value.members.find(member=>member.mid===armedRemoval)?.online!==was)armedRemoval=0;
       room=value;
       if(room.phase!=="lobby")clearDeparture();
       if(!starting&&room.members.find(member=>member.mid===client?.me)?.hunting)client.huntOver();
@@ -511,7 +521,7 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     if(!rushPending&&!quickPending&&!room?.quickQueue&&(coop||!room&&!invited&&!more)){
       directory.show({room,coop,trip,me:client?.me,connection,challengeLocked,
         readyBlocked:coop&&readyBlocked(coop),busy,application,run,error,notice,armedRemoval,removeFocus,
-        canRemove:coop&&partyDecider(room.leader,room.members)===client?.me});
+        canRemove:member=>!!coop&&canRemove(member)});
       const abandon=dialogRoot().querySelector("[data-party-abandon]");
       if(abandon)abandon.onclick=confirmAbandon;
       return;
@@ -553,7 +563,7 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
       const coop=expedition();
       const blocked=coop?coop.blocked:canStart(trip,room.mode,pvpRules(room));
       const ready=!proposal&&!crowded&&room.members.length>=partyRoomMinimum(room)&&room.members.every(member=>member.online&&member.ready);
-      const away=matesHunting(),decides=!challengeLocked&&!room.warWaiting&&room.phase==="lobby"&&connection==="online"&&partyDecider(room.leader,room.members)===client?.me;
+      const away=matesHunting(),decides=!challengeLocked&&!room.warWaiting&&room.phase==="lobby"&&connection==="online";
       const rows=Array.from({length:raid||coop?room.members.length:pvp?limit:Math.max(PARTY_LIMIT,room.members.length)},(_,index)=>{
         const member=room.members[index];
         if(!member)return `<li class="party-empty"><span>${uiText("等待隊員加入")}</span></li>`;
@@ -562,7 +572,7 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
         const tag=coop?(member.mid===client?.me?uiText("（你）"):""):member.mid===captain?uiText("隊長"):"";
         const status=coop&&state==="leader"?uiText("隊長"):!member.online?uiText("重新連線中"):member.hunting?member.where===PARTY_PK_ARENA_STAGE?uiText("在 PK 場中"):uiText("討伐世界王中"):!member.ready?uiText("尚未準備"):raid&&member.raidTank?uiText("坦克 · 已準備"):member.power!==undefined?uiText("已準備 · 戰力 {0}",member.power):uiText("已準備");
         const team=pvp?uiText("[{0} 隊] ", member.team===0?"A":"B"):"";
-        return `<li><strong>${team}${escape(member.name)}${tag?` <small>${tag}</small>`:""}</strong><span class="${coop?`party-${state}`:""}">${status}${decides&&!member.online?` <button type="button" class="ro-btn small party-remove${armedRemoval===member.mid?" armed":""}" data-party-remove="${member.mid}" aria-label="${armedRemoval===member.mid?uiText("再按一次"):""}${uiText("將 ")}${escape(member.name)}${uiText(" 移出隊伍")}">${armedRemoval===member.mid?uiText("確定移出？"):uiText("移出隊伍")}</button>`:""}</span></li>`;
+        return `<li><strong>${team}${escape(member.name)}${tag?` <small>${tag}</small>`:""}</strong><span class="${coop?`party-${state}`:""}">${status}${decides&&canRemove(member)?` <button type="button" class="ro-btn small party-remove${armedRemoval===member.mid?" armed":""}" data-party-remove="${member.mid}" aria-label="${armedRemoval===member.mid?uiText("再按一次"):""}${uiText("將 ")}${escape(member.name)}${uiText(" 移出隊伍")}">${armedRemoval===member.mid?uiText("確定移出？"):uiText("移出隊伍")}</button>`:""}</span></li>`;
       }).join("");
       const full=room.members.length>=limit;
       const members=`<ul class="party-members">${rows}</ul>`;
@@ -598,7 +608,7 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     const current=dialogRoot()?.querySelector("#party-current-code");if(current)current.onclick=()=>current.select();
     const invite=dialogRoot()?.querySelector("#party-invite-link");if(invite)invite.onclick=()=>invite.select();
     for(const remove of dialogRoot()?.querySelectorAll("[data-party-remove]")??[]){
-      remove.onclick=()=>removeOffline(Number(remove.dataset.partyRemove));
+      remove.onclick=()=>removeMember(Number(remove.dataset.partyRemove));
       if(remove.dataset.partyRemove===removeFocus)remove.focus();
     }
     const abandon=dialogRoot()?.querySelector("[data-party-abandon]");
