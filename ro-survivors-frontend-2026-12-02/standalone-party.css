@@ -401,6 +401,9 @@ body:has(#npc-dialog:not(.hidden) .pd-quick) #town-quick-party { visibility:hidd
 .party-members .party-offline { color: #8c3d26; }
 .party-members .party-remove { margin: 0 0 0 8px; min-height: 34px; color: #8c3d26; font-size: 13px; }
 .party-members .party-remove.armed { border-color: #a8442a; background: linear-gradient(#c4583b, #a8442a); color: #fff; }
+#ro-exp .pd-crew .party-remove { display:block;max-width:100%;min-height:34px;margin:5px auto 0;padding:3px 9px;color:#8c3d26;font-size:13px;line-height:1.2;white-space:normal;overflow-wrap:anywhere; }
+#ro-exp .pd-crew .party-remove.armed { border-color:#a8442a;background:linear-gradient(#c4583b,#a8442a);color:#fff; }
+#ro-exp .pd-raid .party-remove { padding-inline:4px;font-size:12px; }
 .party-members small, .party-members .party-empty { color: #445878; font-size: 13px; }
 #npc-options .party-action, #npc-options .town-captain-action, #town-party { min-height: 42px; color: #263b56; background: linear-gradient(#f9fbff, #dce6f7); }
 #npc-options .town-captain-action.town-captain-primary { color: #fff; background: linear-gradient(#3b65ac, #2f4e85); }
