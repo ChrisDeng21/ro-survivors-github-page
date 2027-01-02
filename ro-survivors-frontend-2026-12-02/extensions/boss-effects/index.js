@@ -1,6 +1,6 @@
 // Shows your burn, bleed and poison on each boss. They appear under its bar at the
 // top of the screen, or over its head where that bar is hidden, as on phones.
-// A raid hides that bar, so there they go in its own panel.
+// A raid hides that bar, so there they go in its own panel. Raids on phones leave them out.
 // Turn it off with ?nomod=boss-effects.
 
 const icons = { burn: "🔥", bleed: "🩸", poison: "☠️" };
@@ -35,7 +35,7 @@ function loadStyles() {
   document.head.append(styles);
 }
 
-function showUnderBar(row, list, form = "long") {
+function showUnderBar(row, list) {
   let box = row.querySelector(".boss-effects");
   if (!list.length) return box?.remove();
   if (!box) {
@@ -44,10 +44,10 @@ function showUnderBar(row, list, form = "long") {
     row.append(box);
   }
   while (box.children.length > list.length) box.lastChild.remove();
-  list.forEach(({ kind, [form]: text }, i) => {
+  list.forEach(({ kind, long }, i) => {
     const chip = box.children[i] ?? box.appendChild(document.createElement("span"));
     if (chip.dataset.effect !== kind) chip.dataset.effect = kind;
-    if (chip.textContent !== text) chip.textContent = text;
+    if (chip.textContent !== long) chip.textContent = long;
   });
 }
 
@@ -58,13 +58,15 @@ export function showBossEffects({ bosses, language }) {
   const update = () => {
     const visible = bar.getClientRects().length > 0;
     const raid = document.getElementById("dark-lord-raid");
+    const phoneRaid = raid && document.documentElement.classList.contains("phone-ui");
     let inPanel = false;
     bosses().forEach((boss, i) => {
+      if (phoneRaid) return boss.note("");
       const list = describeEffects(boss.effects, language);
-      // The panel follows one boss at a time. The long form does not fit on a phone.
+      // The panel follows one boss at a time.
       if (raid && !inPanel && raid.dataset.boss === boss.id) {
         inPanel = true;
-        showUnderBar(raid, list, raid.clientWidth < 400 ? "short" : "long");
+        showUnderBar(raid, list);
         return boss.note("");
       }
       // The bar has one row per boss, in this order. Past its limit, the last row only counts them.

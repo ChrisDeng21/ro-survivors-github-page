@@ -11,7 +11,3 @@
 @media (orientation:portrait) and (max-width:720px) {
   #hud:has(#dark-lord-raid > .boss-effects):has(#run-party.raid-compact) > #buffs { top:calc(var(--raid-top) + 80px); }
 }
-/* On a landscape phone the level-up button sits right below the raid panel. */
-@media (orientation:landscape) {
-  html.phone-ui #hud:has(#dark-lord-raid > .boss-effects) #timer-box #bank-btn { top:12px; }
-}

@@ -88,7 +88,7 @@ try {
     if (name === "desktop") assert.deepEqual(state.all.rows[1], ["🩸 流血 每秒 40"], "the second boss has its own row");
     else assert.match(state.all.notes[0], /🔥.*🩸250\/s.*×2/);
     assert.deepEqual(flat(end.after[shown]), [], "nothing stays after the effects end");
-    // A raid hides the bar at the top, so its own panel shows them.
+    // A raid hides the bar at the top, so its own panel shows them. On phones it shows none.
     const raid = await page.evaluate(async () => {
       await bossTest.raid();
       const g = bossTest.world();
@@ -96,7 +96,7 @@ try {
       const step = () => { g.state = "playing"; g.tick(1 / 60); bossTest.draw(); };
       const read = async () => {
         step(); await new Promise(done => setTimeout(done, 600)); step();
-        return { chips: [...document.querySelectorAll("#dark-lord-raid .boss-effects span")].map(chip => chip.textContent), note: g.hpBars.get(boss)?.note?.text ?? "" };
+        return { chips: [...document.querySelectorAll("#dark-lord-raid .boss-effects span")].map(chip => chip.textContent), note: g.hpBars.get(boss)?.note?.text ?? "", height: document.getElementById("dark-lord-raid").offsetHeight };
       };
       const boss = g.spawnBoss("beelzebub", g.player.x + 150, g.player.y);
       const before = await read();
@@ -109,10 +109,11 @@ try {
     await page.screenshot({ path: results + name + "-raid.png" });
     const gone = await page.evaluate(() => window.endRaidBoss());
     console.log(name, "raid", JSON.stringify({ ...raid, gone }));
-    assert.deepEqual(raid.before, { chips: [], note: "" });
-    assert.equal(raid.all.chips.length, 3, name + " raid panel");
-    assert.match(raid.all.chips[0], name === "desktop" ? /燃燒 剩餘/ : /^🔥[^燃]+$/);
-    assert.equal(raid.all.note, "", "not over the head as well");
+    assert.deepEqual(raid.before.chips, []); assert.equal(raid.before.note, "");
+    assert.equal(raid.all.chips.length, phone ? 0 : 3, name + " raid panel");
+    if (phone) assert.equal(raid.all.height, raid.before.height, name + " raid panel keeps its height");
+    else assert.match(raid.all.chips[0], /燃燒 剩餘/);
+    assert.equal(raid.all.note, "", "not over the head");
     assert.deepEqual(gone.chips, [], "nothing stays once the boss is gone");
     assert.deepEqual(errors, []);
     await context.close();
