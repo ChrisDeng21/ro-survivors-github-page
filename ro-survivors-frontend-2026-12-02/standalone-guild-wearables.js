@@ -279,30 +279,30 @@ const feathers = [
   "  dndd",
 ];
 const clasp = ["  kk  "," bgck ","kgutbk","kctvbk"," bgbk ","  kk  "];
+// Left cuff, right cuff and split between feet for the base male swordsman.
+// Only stationary poses specify anchors here. Walks use the shared gait.
 const swordsmanBoots = {
-  // Tuned for the base male swordsman. Each frame lists the visible ankle
-  // anchors [x,y,side], left and right cuff heights, and the split between feet.
-  0: [[-9,-11,-1],[11,-2,1],-14,-9,0],
-  1: [null,[5,-2,1],-15,-9,-3],
-  2: [null,[-2,-2,1],-10,-12,0],
-  4: [[-10,-7,-1],[9,2,1],-13,-6,-1],
-  6: [null,[1,-2,-1],-12,-10,0],
-  8: [[-10,-3,-1],[10,-5,1],-11,-7,0],
-  9: [[-9,-7,-1],[10,-3,1],-13,-9,0],
-  10: [[-9,-8,-1],[10,3,1],-12,-7,0],
-  11: [[-11,-6,-1],[10,1,1],-8,-8,0],
-  12: [[-10,-4,-1],[10,-5,1],-7,-11,0],
-  13: [[-9,-2,-1],[10,-7,1],-9,-13,0],
-  14: [[-9,4,-1],[10,-8,1],-7,-12,0],
-  15: [[-9,1,-1],[10,-6,1],-8,-8,0],
-  24: [null,[3,0,1],-9,-9,0],
-  25: [null,[7,0,1],-10,-9,-3],
-  26: [null,[13,-1,1],-12,-9,0],
-  27: [null,[8,-3,1],-7,-10,-3],
-  28: [null,[-1,-4,1],-9,-13,0],
-  29: [[11,-5,1],[-1,-3,1],-11,-15,3],
-  30: [[11,-7,1],[-7,0,1],-9,-14,0],
-  31: [[8,-8,1],[-4,1,1],-10,-13,0]
+  0: [-14,-9,0,[-9,-11,-1],[11,-2,1]],
+  1: [-15,-9,-3,[5,-2,1]],
+  2: [-10,-12,0,[-2,-2,1]],
+  4: [-13,-6,-1,[-10,-7,-1],[9,2,1]],
+  6: [-12,-10,0,[1,-2,-1]],
+  8: [-11,-7,0],
+  9: [-13,-9,0],
+  10: [-12,-7,0],
+  11: [-8,-8,0],
+  12: [-7,-11,0],
+  13: [-9,-13,0],
+  14: [-7,-12,0],
+  15: [-8,-8,0],
+  24: [-9,-9,0],
+  25: [-10,-9,-3],
+  26: [-12,-9,0],
+  27: [-7,-10,-3],
+  28: [-9,-13,0],
+  29: [-11,-15,3],
+  30: [-9,-14,0],
+  31: [-10,-13,0],
 };
 const enamel = {
   0xffdebf:0xffffff, 0xebc4a8:0xfffdf7, 0xd7aa91:0xfffbee, 0xc3907a:0xfdf6e5,
@@ -515,6 +515,84 @@ function feetCovered(job,gender,{action,dir,step}) {
   return false;
 }
 
+// Track one ankle through the whole eight-frame cycle. The nearer leg
+// crosses the other in profile, so sorting the heels by x or y swaps feet.
+// X values are body-relative for the three left-facing views (1, 2, 3).
+const diagonalHeight = [8,8,9,11,10,8,7,7];
+const strideX = [
+  [8,13,15,13,8,3,0,3],
+  [2,9,13,10,3,-4,-8,-5],
+  [-1,4,7,5,0,-5,-9,-6],
+];
+const oppositeLead = new Set([
+  "priest_m","high_priest_m","assassin_m","assassin_f","assassin_cross_f","assassin_cross_m",
+  "blacksmith_f","whitesmith_f","gunslinger_f","gunslinger_m","taekwon_f","star_gladiator_f",
+]);
+// Some sheets start mid-stride or have a different reach. Unspecified
+// directions share the regular gait.
+const dancerStride = [
+  [10,6,2,1,3,7,12,15],
+  [-10,-4,3,11,14,5,-4,-10],
+  [2,5,10,14,7,-2,-9,-5],
+];
+const specialStride = {
+  lord_knight_f:[[12,15,17,15,11,6,3,6]],
+  knight_f:[[3,6,12,16,15,10,5,2],null,[1,-5,-9,-5,0,5,8,6]],
+  merchant_m:[[6,2,0,6,12,14,8,5],[12,10,3,-4,-8,-6,1,7],[-8,-7,-1,5,8,5,0,-5]],
+  merchant_f:[[11,13,11,5,2,0,3,8],[9,12,9,3,-4,-7,-3,2],[4,7,4,0,-5,-9,-5,0]],
+  wizard_m:[null,null,[-5,-2,1,0,-6,-12,-16,-12]],
+  high_wizard_m:[[2,4,6,7,5,0,-4,-1],[-4,4,10,4,-1,-6,-12,-9]],
+  bard_f:dancerStride, gypsy_f:dancerStride,
+  whitesmith_f:[[1,1,2,6,11,15,13,8]],
+  assassin_cross_f:[null,null,strideX[2]], assassin_f:[null,null,strideX[2]],
+  priest_m:[null,null,strideX[2]], high_priest_m:[null,null,strideX[2]],
+  professor_f:[null,[2,8,12,7,2,-4,-8,-5]],
+  ninja_m:[null,null,[-3,3,7,4,-2,-8,-13,-9]],
+};
+
+function walkingWings(c,job,gender,{dir,step},f,boot) {
+  const key = job+"_"+gender;
+  // Even when a silver toe peeks out, don't flash a wing for a few frames.
+  if (key === "mage_m" || key === "wizard_f" || job === "crusader" || job === "paladin") return;
+
+  // Only alternating tips of the boots show under these back-facing hems.
+  if (dir === 4 && (key === "professor_f" || key === "high_priest_f" || key === "stalker_f")) return;
+
+  const base = f.h-f.oy-1;
+  // Fit the clasp locally to the shoe, preserving the same leg and the
+  // same number of wings even as the two silhouettes merge.
+  function draw(x,y,side) {
+    let best = Infinity, ax = x, ay = y;
+    for (let dx=-5; dx<=5; dx++) {
+      const i = x+dx*side;
+      for (let j=y-7; j<=y+7; j++) {
+        if (!boot(i+f.ox,j+f.oy)) continue;
+        const score = 2*dx*dx + (j-y)**2;
+        if (score < best) { best = score; ax = i; ay = j; }
+      }
+    }
+    wing(c,ax,ay,side);
+  }
+  if (dir === 0 || dir === 4) {
+    const narrow = key === "bard_f" || key === "gypsy_f";
+    for (const side of [-1,1]) {
+      let sole = base-12;
+      for (let x=3; x<=11; x++) {
+        for (let y=base; y>sole; y--) {
+          if (boot(f.ox+side*x,f.oy+y)) { sole = y; break; }
+        }
+      }
+      draw((narrow ? 6 : 8)*side,Math.min(1,Math.max(-7,sole-8)),side);
+    }
+    return;
+  }
+  const face = Math.min(dir,8-dir)-1;
+  const phase = oppositeLead.has(key) ? (step+4)%8 : step;
+  const x = specialStride[key]?.[face]?.[step] ?? strideX[face][phase];
+  const y = Math.max(-9,base - (face === 0 ? diagonalHeight[phase] : 8));
+  draw(dir > 4 ? -1-x : x,y,dir > 4 ? -1 : 1);
+}
+
 // Find the soles once per frame, not during animation. The gap between
 // the two legs can move substantially during a stride or a melee attack.
 function fitBoots(c,body,x,y,id,pose,job,gender) {
@@ -522,11 +600,13 @@ function fitBoots(c,body,x,y,id,pose,job,gender) {
   const {w,h,ox,oy} = f;
   const {dir,action} = pose;
   const seated = action === "sit";
+  const walking = action === "walk";
   if (feetCovered(job,gender,pose)) return;
   const mage = job === "mage" && gender === "m";
   const image = c.getImageData(x,y,w,h);
   const {data} = image;
   const opaque = (a,b) => data[(b*w+a)*4+3] === 255;
+  const boot = (i,j) => opaque(i,j) && (!mask || marked(mask,(f.y+j)*stride+f.x+i));
   // A knight's cape trim shares indices with the boot. At rest the
   // standing male shows just the soles below it.
   const knight = job === "knight" || job === "lord_knight";
@@ -537,10 +617,9 @@ function fitBoots(c,body,x,y,id,pose,job,gender) {
     let painted = false;
     if (cape) top = Math.max(top,h-11);
     for (let j = Math.max(0,top); j <= sole; j++) {
-      const row = (f.y+j)*stride+f.x;
       for (let i = a; i < b; i++) {
         if (toe && !raised && (dir === 1 ? i : w-1-i) < toe[0]) continue;
-        if (!opaque(i,j) || (mask && !marked(mask,row+i))) continue;
+        if (!boot(i,j)) continue;
         silver(data,(j*w+i)*4,mage);
         painted = true;
       }
@@ -549,11 +628,10 @@ function fitBoots(c,body,x,y,id,pose,job,gender) {
   }
   const known = job === "swordsman" && gender === "m" && swordsmanBoots[id];
   if (known) {
-    const [left,right,l,r,split] = known;
+    const [l,r,split,...points] = known;
     dye(0,split+ox,l+oy,h-1);
     dye(split+ox,w,r+oy,h-1);
-    if (left) anchors.push(left);
-    if (right) anchors.push(right);
+    anchors.push(...points);
   } else {
     const robe = robes.has(job) || mage ||
       (gender === "f" && ["swordsman","acolyte","gypsy"].includes(job));
@@ -565,9 +643,9 @@ function fitBoots(c,body,x,y,id,pose,job,gender) {
     bottom.fill(-1);
     for (let i = 0; i < w; i++) {
       // On a side stride only the leading foot emerges from the mage's robe.
-      if (mage && action === "walk" && profile && (dir === 2 ? i : w-1-i) >= w/2) continue;
+      if (mage && walking && profile && (dir === 2 ? i : w-1-i) >= w/2) continue;
       for (let j = h-1; j >= Math.max(h-(cape ? 11 : 16),0); j--) {
-        if (!opaque(i,j) || (mask && !marked(mask,(f.y+j)*stride+f.x+i))) continue;
+        if (!boot(i,j)) continue;
         bottom[i] = j;
         start = Math.min(start,i);
         end = i+1;
@@ -603,6 +681,7 @@ function fitBoots(c,body,x,y,id,pose,job,gender) {
       const center = narrow ? Math.floor((a+b)/2) : Math.round((left+right)/2);
       const cuff = narrow ? 8 : height;
       if (!dye(Math.max(a,center-10),Math.min(b,center+11),sole-cuff+1,sole)) continue;
+      if (walking) continue;
       // When the legs cross, the visible heel can change. The wing still
       // trails the character. Only straight front/back views fan out.
       const outward = foot || (center < ox ? -1 : 1);
@@ -623,7 +702,9 @@ function fitBoots(c,body,x,y,id,pose,job,gender) {
     dye(start,start+width,h-height,h-1,true);
   }
   c.putImageData(image,x,y);
-  // Keep the silver toe when it peeks out, without flickering wings.
-  if (mage && action === "walk") return;
+  if (walking) {
+    walkingWings(c,job,gender,pose,f,(i,j)=>i>=0 && i<w && j>=0 && j<h && boot(i,j));
+    return;
+  }
   for (const point of anchors) wing(c,...point);
 }

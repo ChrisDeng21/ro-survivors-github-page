@@ -342,6 +342,7 @@ async function device(url, viewport, hasTouch=false) {
             originalBack:unchanged("sit",4), seatedBack:clasps("sit",4,0),
             rearStride:[3,4,5].every(dir=>unchanged("walk",dir,2)),
             walks:body.action("walk").dirs.map((_,dir)=>sides("walk",dir)),
+            walkPoints:body.action("walk").dirs.map((seq,dir)=>seq.map((_,i)=>clasps("walk",dir,i))),
             toe:[1,7].map(d=>[unchanged("walk",d,0),unchanged("walk",d,2)]),
             idleSides:[1,7].map(d=>wingSides("idle",d,0)),
             readySides:[1,5].map(d=>sides("ready",d)),

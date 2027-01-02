@@ -955,9 +955,10 @@ export async function verifyGuilds({url,device,alice,bob,novice,newcomer,recruit
         for (const job of ["crusader","paladin"]) {
           for (const gender of ["f","m"]) {
             assert.equal(await boots(job+"_peco",gender),null,job+" "+gender+" mounted");
-            const {front,stride,originalIdle,originalBack}=await boots(job,gender);
+            const {front,walks,originalIdle,originalBack}=await boots(job,gender);
             assert.ok(originalIdle[4] && originalBack,job+" "+gender+" behind cape");
-            assert.ok(front.length && stride.length,job+" "+gender+" on foot");
+            assert.ok(front.length,job+" "+gender+" idle on foot");
+            assert.deepEqual(walks.flat(2),[],job+" "+gender+" throughout walk");
           }
         }
         const mage=await boots("mage","m");
@@ -966,6 +967,27 @@ export async function verifyGuilds({url,device,alice,bob,novice,newcomer,recruit
         assert.deepEqual(mage.walks.flat(2),[],"no wings throughout the male mage walk");
         assert.deepEqual(mage.toe,[[true,false],[true,false]],"exposed toes still change color");
         assert.ok(mage.swing.length && (await boots("mage","f")).stride.length);
+        assert.deepEqual((await boots("wizard","f")).walks.flat(2),[],"no wings throughout female wizard walk");
+        for (const [job,gender] of [["lord_knight","f"],["swordsman","m"],["priest","m"],["gypsy","f"]]) {
+          const {walkPoints}=await boots(job,gender);
+          for (const [dir,frames] of walkPoints.entries()) {
+            // Sort by side in straight views. Include the last-to-first transition.
+            const xs=frames.map(points=>points.map(([x])=>x).sort((a,b)=>a-b));
+            const name=job+" "+gender+" walk "+dir;
+            for (const [i,x] of xs.entries()) {
+              assert.equal(x.length,dir===0 || dir===4 ? 2 : 1,name+" count");
+              const next=xs[(i+1)%xs.length];
+              assert.ok(x.every((v,j)=>Math.abs(v-next[j])<=9),name+" at frame "+i);
+            }
+          }
+          if (job==="lord_knight") {
+            // The fourth diagonal frame used to jump to the opposite boot.
+            assert.ok(walkPoints[1].slice(2,5).every(([[x]])=>x>0));
+            assert.ok(walkPoints[7].slice(2,5).every(([[x]])=>x<0));
+            // In profile the foreground boot crosses the body center.
+            assert.ok(walkPoints[2][2][0][0]>0 && walkPoints[2][6][0][0]<0);
+          }
+        }
         for (const job of ["wizard","knight","priest"]) {
           const {idleSides,walks}=await boots(job,"m");
           assert.deepEqual(idleSides,[[1],[-1]],job+" diagonal idle");
