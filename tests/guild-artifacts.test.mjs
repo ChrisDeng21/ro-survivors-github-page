@@ -5,7 +5,7 @@ import vm from "node:vm";
 import {createGuildRental, applyGuildAttributes, applyGuildBoots, guildTownEquip, refreshGuildArtifact,
   setGuildArtifact} from "../ro-survivors-frontend-2026-12-02/standalone-guild-artifacts.js";
 import {canHoldGuildHammer, syncGuildOutfit} from "../ro-survivors-frontend-2026-12-02/standalone-guild-wearables.js";
-import {drawGuildNecklace} from "../ro-survivors-frontend-2026-12-02/standalone-guild-artifact-fx.js";
+import {drawGuildNecklace, renderGuildArtifacts} from "../ro-survivors-frontend-2026-12-02/standalone-guild-artifact-fx.js";
 import {createSharedPartyLoot} from "../ro-survivors-frontend-2026-12-02/standalone-party-combat.js";
 
 const server = Date.UTC(2026,0,1);
@@ -142,6 +142,43 @@ test("the necklace follows body frames, stays under hair and shows a clasp from 
   assert.equal(pose("dead",0),undefined);
   body.visible=false;
   assert.equal(pose("idle",0),undefined);
+});
+
+test("a mounted Crusader keeps rental footsteps without changing the rider or following a teleport",()=>{
+  const sprite={sheets:{bodyJob:"crusader_peco",gender:"m"},visible:true,alpha:1};
+  const player={x:0,y:0,view:{visible:true,alpha:1},sprite,equip:{shoes:2410}};
+  const centers=[],tiles=[];
+  const scene={player,guildExpedition:true,guildFeathers:{
+    center(x,y){centers.push([x,y]);},draw(tile){tiles.push(tile);},flush(){},
+  }};
+  function frame(time,x,item,quality) {
+    scene.time=time;
+    player.x=x;
+    centers.length=tiles.length=0;
+    renderGuildArtifacts(scene,()=>({}),item,undefined,quality);
+    assert.equal(sprite.guildOutfit,undefined);
+    return centers.length;
+  }
+  assert.equal(frame(0,0),0);
+  assert.equal(frame(.2,40),0); // A shoe in the loadout is not a rental.
+  assert.equal(frame(.3,40,2410),0);
+  assert.equal(frame(.4,40,2410),0);
+  assert.equal(frame(.6,76,2410),1);
+  assert.equal(frame(.8,83,2410),1);
+  assert.deepEqual(centers,[[40,4]]);
+  assert.ok(tiles.includes(3));
+  assert.equal(frame(1,83,2410,"low"),1);
+  assert.deepEqual(tiles,[0]);
+  for (const time of [1.4,1.8,2.1]) assert.equal(frame(time,83,2410),1);
+  assert.equal(frame(2.2,83,2410),0);
+  assert.equal(frame(2.4,120,2410),1);
+  assert.equal(frame(2.6,800,2410),0);
+  assert.equal(frame(2.8,840,2410),1);
+  assert.equal(frame(3,840,2410,"off"),0);
+  assert.equal(frame(3.1,840,2410),0);
+  assert.equal(frame(3.3,880,2410),1);
+  assert.equal(frame(3.4,880),0);
+  assert.equal(frame(3.5,880,2410),0);
 });
 
 test("the necklace leaves ordinary and boss drop rates and the ordinary monster cap intact",()=>{

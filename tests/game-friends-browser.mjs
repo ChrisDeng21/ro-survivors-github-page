@@ -261,6 +261,41 @@ async function device(url, viewport, hasTouch=false) {
     const response=await route.fetch();
     await route.fulfill({response,body:await response.text()+`
       window.guildTownHat=()=>ce.look?.equip?.headTop;
+      window.guildFeathersVisible=()=>{
+        const mesh=ce.world3d.scene.getObjectByName("guild-feather-steps");
+        return !!(mesh?.visible && mesh.geometry.drawRange.count);
+      };
+      window.guildBootLooks=async(job,gender)=>{
+        const sheets=await Ta(job,{gender,hair:1,hairColor:0,cloth:17},{weapon:1452});
+        const sprite=new ce.player.sprite.constructor(sheets);
+        const scene={player:{sprite}};
+        try {
+          renderGuildArtifacts(scene,guildFxResources,2410);
+          if (!sprite.guildOutfit) return null;
+          const body=sprite.guildOutfit.parts.body;
+          const ctx=body.canvas.getContext("2d");
+          // Read the turquoise clasp in body coordinates, independent of atlas packing.
+          function clasps(action,dir,step) {
+            const [id]=body.action(action).dirs[dir][step];
+            const {x,y,w,h,ox,oy}=body.frames[id];
+            const data=ctx.getImageData(x,y,w,h).data;
+            const points=[];
+            for(let i=0;i<data.length;i+=4) {
+              if(data[i]===108 && data[i+1]===242 && data[i+2]===251 && data[i+3]===255)
+                points.push([i/4%w-ox,Math.floor(i/4/w)-oy]);
+            }
+            return points;
+          }
+          return {
+            ready:clasps("ready",7,5), opposite:clasps("ready",1,5),
+            stride:clasps("walk",7,3), swing:clasps("attack2",7,5),
+            front:clasps("idle",0,0), back:clasps("idle",4,0),
+          };
+        } finally {
+          renderGuildArtifacts(scene,guildFxResources,undefined);
+          sprite.destroy({children:true});
+        }
+      };
       window.guildWeaponLooks=async()=>{
         const result={};
         for (const [job,gender,weapon] of [
@@ -307,7 +342,7 @@ async function device(url, viewport, hasTouch=false) {
         const mesh=ce.world3d.scene.getObjectByName("guild-artifact-fx");
         const drawn=!!(mesh?.visible && mesh.geometry.drawRange.count);
         const peer=[...ce.others.values()].find(peer=>peer.look?.artifact);
-        if (!item) return !drawn && !peer && !guildService.currentArtifact() && ce.others.size>0 &&
+        if (!item) return !drawn && !window.guildFeathersVisible() && !peer && !guildService.currentArtifact() && ce.others.size>0 &&
           !ce.player.sprite.guildOutfit && [...ce.others.values()].every(o=>!o.player?.sprite.guildOutfit);
         const sprite=(remote ? peer?.player : ce.player)?.sprite;
         if (!sprite || (remote ? peer?.look.artifact : guildService.currentArtifact())!==item) return false;

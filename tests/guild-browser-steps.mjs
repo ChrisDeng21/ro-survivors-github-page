@@ -951,6 +951,33 @@ export async function verifyGuilds({url,device,alice,bob,novice,newcomer,recruit
       await visible(id);
       assert.equal(await active(a),undefined);
       if (id===2410) {
+        const boots=(job,gender)=>b.evaluate(([job,gender])=>window.guildBootLooks(job,gender),[job,gender]);
+        for (const job of ["crusader","paladin"]) {
+          for (const gender of ["f","m"]) {
+            assert.equal(await boots(job+"_peco",gender),null,job+" "+gender+" mounted");
+            const {front,stride}=await boots(job,gender);
+            assert.ok(front.length && stride.length,job+" "+gender+" on foot");
+          }
+        }
+        for(const [job,gender,x,y] of [
+          ["knight_peco","f",18,-18],["knight_peco","m",22,-20],
+          ["lord_knight_peco","f",22,-17],["lord_knight_peco","m",22,-18],
+        ]) {
+          const {swing,back}=await boots(job,gender);
+          assert.deepEqual(swing,[[x,y]],job+" "+gender+" attacking");
+          assert.deepEqual(back,[]);
+        }
+        await click(b,"關閉");
+        await b.keyboard.down("ArrowRight");
+        try {
+          await Promise.all([a,b].map(p=>p.waitForFunction(()=>window.guildFeathersVisible(),null,{timeout:5000})));
+          if(process.env.GUILD_SCREENSHOTS) await b.screenshot({path:process.env.GUILD_SCREENSHOTS+"/feather-steps.png"});
+        } finally {
+          await b.keyboard.up("ArrowRight");
+        }
+        await b.locator("#town-guild").click();
+        await click(b,"寶箱");
+        await click(b,"神器租借");
         await artifact(a,id).getByText(/bob_hero 租用中/).waitFor();
         await artifact(a,id).getByRole("button",{name:"收回"}).click();
         await click(a,"確認收回");

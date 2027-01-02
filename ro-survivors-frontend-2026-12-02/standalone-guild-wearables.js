@@ -90,7 +90,7 @@ function bodyPose(sprite,index,compose) {
 // may finish after a recall, a job change, or a different rental.
 export function syncGuildOutfit(sprite, item, loadHammer, loadHelmet) {
   const base = sprite.sheets;
-  const next = item === 2410 || item === 2629 || (item === 5022 && base.headTopId !== 5022 && loadHelmet) ||
+  const next = (item === 2410 && canShowBoots(base)) || item === 2629 || (item === 5022 && base.headTopId !== 5022 && loadHelmet) ||
     (item === 1530 && canHoldGuildHammer(base.bodyJob)) ? item : undefined;
   const previous = sprite.guildOutfit;
   if (previous?.item === next && (!previous || previous.base === base)) return;
@@ -158,12 +158,12 @@ function dressBody({body,bodyJob,gender},item) {
     if (action === "dead" || action.startsWith("freeze")) continue;
     const paired = dirs[0][0][0] === dirs[1][0][0];
     dirs.forEach((steps,i) => {
-      for (const [frame,x,y] of steps) {
-        poses[frame] ??= {action,dir:paired ? (i|1) : i,x,y};
+      for (const [step,[frame,x,y]] of steps.entries()) {
+        poses[frame] ??= {action,dir:paired ? (i|1) : i,x,y,step};
       }
     });
   }
-  const mounted = bodyJob.endsWith("_peco");
+  const ankles = mountedBoots[bodyJob]?.[gender];
   for (const [id,f] of body.frames.entries()) {
     const [x,y,w,h,ox,oy] = frames[id];
     c.drawImage(body.canvas,f.x,f.y,f.w,f.h,x+pad,y,f.w,f.h);
@@ -174,7 +174,8 @@ function dressBody({body,bodyJob,gender},item) {
     c.clip();
     c.translate(x+ox,y+oy);
     if (item === 2629) belt(c,poses[id],gender);
-    else fitBoots(c,f,x+pad,y,id,poses[id],bodyJob,gender,mounted);
+    else if (ankles) stirrups(c,body,ankles,id,poses[id]);
+    else fitBoots(c,f,x+pad,y,id,poses[id],bodyJob,gender);
     c.restore();
   }
   return new body.constructor(c.canvas,{frames,actions:body.actions});
@@ -303,21 +304,92 @@ function wing(c,x,y,side) {
   stamp(c,x-3*side,y-3,clasp,side);
 }
 
-// Riders' feet are in stirrups. In the rear view the cape covers them,
-// and the crusader's barding hides the lower legs from all directions.
-function stirrups(c,{dir,y},job) {
-  if (dir === 4 || job === "crusader_peco") return;
-  const side = dir > 4 ? -1 : 1;
-  const view = Math.min(dir,8-dir);
-  if (job === "paladin_peco") {
-    if (view === 1 || view === 2) wing(c,side*(view === 1 ? 22 : 16),y+46,side);
-    return;
-  }
-  if (view === 0) {
-    for (const d of [-1,1]) wing(c,18*d,y+48,d);
-  } else {
-    wing(c,[0,4,-6,-13][view]*side,y+(view === 3 ? 56 : 46),side);
-  }
+// Crusaders and Paladins ride with their boots hidden. Only mounted bodies
+// with visible heels have anchors. The rental and footsteps are independent.
+function canShowBoots({bodyJob,gender}) {
+  return !bodyJob.endsWith("_peco") || !!mountedBoots[bodyJob]?.[gender];
+}
+
+// Body-frame coordinates [ankleX, ankleY, optional second ankleX].
+const mountedBoots = {
+  knight_peco: {
+    f: {
+      0:[12,-30,-16], 1:[-8,-29], 2:[-17,-32], 3:[-16,-36],
+      8:[12,-26,-16], 9:[13,-25,-17], 10:[12,-26,-16], 11:[13,-25,-17], 12:[-4,-22], 13:[-4,-21],
+      14:[-4,-22], 15:[-4,-21], 16:[-11,-26], 17:[-11,-25], 18:[-11,-26], 19:[-11,-25],
+      20:[-14,-28], 21:[-14,-27], 22:[-14,-28], 23:[-14,-27],
+      40:[12,-13,-16], 41:[-7,-12], 42:[-16,-17], 43:[-19,-21],
+      48:[-2,-32], 49:[-10,-14], 50:[-18,-32], 51:[-22,-23],
+      56:[-3,-32], 57:[-3,-33], 58:[-2,-33], 59:[-2,-34], 60:[-2,-33], 61:[-3,-32],
+      62:[-13,-34], 63:[-13,-35], 64:[-13,-36], 65:[-13,-37],
+      76:[6,-35], 77:[6,-34], 78:[-3,-30], 79:[-10,-19], 80:[-10,-19], 81:[-7,-28],
+      82:[-6,-27], 83:[-18,-29], 84:[-27,-26], 85:[-27,-26],
+      96:[0,-32], 97:[1,-39], 98:[-14,-34], 99:[-8,-34],
+      113:[8,-34], 114:[8,-34], 115:[-6,-29], 116:[-18,-17], 117:[-18,-17], 118:[-18,-17],
+      119:[-7,-29], 120:[-14,-30], 121:[-29,-28], 122:[-29,-28], 123:[-29,-28],
+    },
+    m: {
+      0:[15,-33,-18], 1:[2,-34], 2:[-6,-36], 3:[-15,-36],
+      8:[15,-30,-19], 9:[15,-29,-19], 10:[15,-30,-19], 11:[15,-29,-19], 12:[3,-32], 13:[3,-31],
+      14:[3,-32], 15:[3,-31], 16:[-5,-32], 17:[-6,-31], 18:[-6,-31], 19:[-5,-31],
+      20:[-17,-34], 21:[-18,-34], 22:[-18,-33], 23:[-17,-33],
+      40:[15,-16,-18], 41:[-3,-18], 42:[-11,-21], 43:[-20,-27],
+      45:[19,-23], 46:[10,-17], 47:[2,-16], 48:[2,-32], 49:[-6,-15], 50:[-18,-36],
+      51:[-23,-27],
+      56:[1,-32], 57:[1,-33], 58:[2,-33], 59:[2,-34], 60:[2,-32], 61:[-15,-38],
+      62:[-16,-37], 63:[-16,-38], 64:[-16,-39], 65:[-16,-38],
+      76:[-3,-34], 77:[-3,-35], 78:[-13,-34], 79:[-23,-20], 80:[-23,-20], 81:[-14,-37],
+      82:[-13,-36], 83:[-19,-35], 84:[-27,-32], 85:[-27,-32],
+      96:[4,-32], 97:[-2,-37], 98:[-14,-38], 99:[-11,-41],
+      112:[-1,-33], 113:[-1,-34], 114:[-1,-34], 115:[-11,-33], 116:[-22,-19], 117:[-22,-19],
+      118:[-22,-19], 119:[-29,-34], 120:[-29,-34], 121:[-29,-33],
+    },
+  },
+  lord_knight_peco: {
+    f: {
+      0:[12,-22,-16], 1:[-7,-22], 2:[-17,-28], 3:[-18,-35],
+      8:[16,-17,-19], 9:[16,-16,-19], 10:[15,-17,-20], 11:[15,-16,-20], 12:[-3,-20], 13:[-3,-19],
+      14:[-3,-20], 15:[-3,-19], 16:[-15,-20], 17:[-15,-19], 18:[-15,-20], 19:[-15,-19],
+      20:[-22,-25], 21:[-22,-24], 22:[-22,-25], 23:[-22,-24],
+      40:[12,-8,-16], 41:[-7,-8], 42:[-17,-14], 43:[-18,-21],
+      48:[-7,-15], 49:[-7,-1], 50:[-19,-30], 51:[-19,-16],
+      56:[4,-31], 57:[4,-32], 58:[5,-32], 59:[4,-33], 60:[5,-32], 61:[5,-31],
+      62:[-8,-34], 63:[-9,-35], 64:[-9,-36], 65:[-9,-37],
+      76:[-1,-31], 77:[-1,-31], 78:[-11,-30], 79:[-22,-17], 80:[-22,-16], 81:[-19,-43],
+      82:[-19,-43], 83:[-25,-41], 84:[-34,-41], 85:[-34,-40],
+      96:[-3,-20], 97:[-12,-22], 98:[-20,-35], 99:[-17,-37],
+      112:[-1,-31], 113:[-22,-16], 114:[-10,-36], 115:[-10,-36], 116:[-16,-34], 117:[-28,-39],
+      118:[-28,-38], 119:[-28,-38],
+    },
+    m: {
+      0:[15,-19,-19], 1:[3,-17], 2:[-5,-20], 3:[-15,-26],
+      8:[15,-26,-19], 9:[15,-25,-19], 10:[15,-26,-19], 11:[15,-25,-19], 12:[4,-25], 13:[4,-24],
+      14:[4,-25], 15:[4,-24], 16:[-4,-28], 17:[-4,-27], 18:[-4,-28], 19:[-4,-27],
+      20:[-17,-33], 21:[-17,-32], 22:[-17,-33], 23:[-17,-32],
+      40:[15,-10,-19], 41:[3,-8], 42:[-5,-11], 43:[-15,-17],
+      48:[3,-32], 49:[3,-23], 50:[-15,-36], 51:[-15,-27],
+      56:[2,-32], 57:[2,-33], 58:[3,-33], 59:[3,-34], 60:[3,-33], 61:[3,-32],
+      62:[-11,-37], 63:[-12,-36], 64:[-12,-37], 65:[-11,-38], 66:[-11,-36],
+      78:[-2,-34], 79:[-2,-35], 80:[-12,-34], 81:[-25,-19], 82:[-24,-19], 83:[-14,-31],
+      84:[-11,-34], 85:[-18,-29], 86:[-29,-30], 87:[-28,-30],
+      98:[3,-35], 99:[-3,-40], 100:[-17,-40], 101:[-14,-43],
+      115:[-1,-31], 116:[-1,-32], 117:[-1,-32], 118:[-11,-31], 119:[-22,-17], 120:[-22,-17],
+      121:[-22,-17], 122:[-14,-30], 123:[-12,-33], 124:[-19,-28], 125:[-28,-31], 126:[-28,-31],
+      127:[-28,-30],
+    },
+  },
+};
+
+function stirrups(c,body,ankles,id,{action,dir,step}) {
+  // Right-facing frames mirror their opposite, except for the male knight's
+  // seated poses. Those frames have their own entries.
+  const mirror = dir > 4 && !ankles[id];
+  const frame = mirror ? body.actions[action].dirs[8-dir][step][0] : id;
+  const point = ankles[frame];
+  if (!point) return;
+  const [x,y,other] = point;
+  wing(c,mirror ? -x-1 : x,y,dir > 4 ? -1 : 1);
+  if (other !== undefined) wing(c,other,y,-1);
 }
 
 const robes = new Set(["priest","high_priest","wizard","high_wizard","professor",
@@ -325,8 +397,7 @@ const robes = new Set(["priest","high_priest","wizard","high_wizard","professor"
 
 // Find the soles once per frame, not during animation. The gap between
 // the two legs can move substantially during a stride or a melee attack.
-function fitBoots(c,f,x,y,id,pose,job,gender,mounted) {
-  if (mounted) return stirrups(c,pose,job);
+function fitBoots(c,f,x,y,id,pose,job,gender) {
   const {w,h,ox,oy} = f;
   const {dir,action} = pose;
   const seated = action === "sit";
