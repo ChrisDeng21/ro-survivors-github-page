@@ -273,7 +273,8 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
     guild: guildService, getParty: () => partyUI, official:whisperIdentity.whisper ? whisperIdentity : null,
     roomCommand: text => guildService?.command(text) || rooms?.command(text) || false });
   lobby.chat = chatUI.chat;
-  const ui = createUI(lobby, area, onExit, () => { partyUI?.editingCharacter(); onCharacter(); }, () => void boot(), chatUI);
+  const ui = createUI(lobby, area, onExit, onCharacter, () => void boot(), chatUI);
+  lobby.characterClosed = () => partyUI?.characterClosed();
   rooms = createTownRooms({lobby,root:ui.root,identity:whisperIdentity,name,
     stop:()=>{lobby.keys.clear();lobby.movePath=null;},notify:text=>chatUI.system(text)});
   const inspector = inspect ? createTownInspect({getNetwork:()=>network,readProfile:inspect.profile,system:chatUI.system,

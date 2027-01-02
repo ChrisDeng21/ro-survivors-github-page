@@ -229,8 +229,12 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
   let raidTank=false;
   // The PK arena sorts its public rooms by gear score.
   const pkPower=stage=>stage===PARTY_PK_ARENA_STAGE?power?.()??null:null;
+  // What the room was last told about this character, to spot later changes.
+  let readiedAs=null;
+  const readyState=()=>JSON.stringify([profile(queueMode(),queueRules()),pkPower(queueTrip()?.stage)]);
   function sendReady(value){
     if(client.setProfile(profile(queueMode(),queueRules()))===false)return false;
+    readiedAs=value?readyState():null;
     return client.ready(value,isRaidStage(queueTrip()?.stage) && raidTank,pkPower(queueTrip()?.stage))!==false;
   }
   // Shared by the dialog's 準備 button and the south-gate party window.
@@ -675,7 +679,19 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
       if(challengeLocked||proposal||!client||!room||room.quickQueue||room.phase!=="lobby"||room.leader!==client.me||connection!=="online"||busy||starting||destroyed)return false;
       return client.start()!==false;
     },
-    editingCharacter(){if(client&&room?.phase==="lobby")client.ready(false);},
+    cancelReady(){if(client&&room?.phase==="lobby")client.ready(false);},
+    // The character window keeps 準備. On closing it, teammates get the new look
+    // and a character that no longer meets the trip's requirements steps back.
+    characterClosed(){
+      if(!client||room?.phase!=="lobby"||connection!=="online"||busy||starting||destroyed)return;
+      // New gear can also lift or add a requirement that disables 準備.
+      updateButton();render();
+      if(!room.members.find(member=>member.mid===client.me)?.ready)return;
+      let blocked;
+      try{blocked=canStart(queueTrip(),queueMode(),queueRules());}catch{blocked=true;}
+      if(blocked)client.ready(false);
+      else if(readyState()!==readiedAs)sendReady(true);
+    },
     // Another NPC (the special dungeon's world boss) sets the party's trip for the
     // leader. Readiness resets, as with the map picker; the party window opens.
     setTrip(trip,text=uiText("已更新隊伍目標，請所有隊員重新準備。")){

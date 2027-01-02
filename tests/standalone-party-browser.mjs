@@ -65,6 +65,8 @@ window.__partyTest={
    W.loadout=yg(c);W.recomputeStats();
  },
  make(name,job){const c={...OI(job),id:crypto.randomUUID(),name,slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),level:1,jobLevel:1};io(c);window.__partyCharacter=c.id;window.dispatchEvent(new Event('ro-local-save-imported'));},
+ relook(hair){const c=st(window.__partyCharacter);c.look={...c.look,hair};io(c);},
+ gearGate(min){We[0].gsMin=min;},
  auto(){W.autoPick=true;W.autoChest=true;},
  choose(){const choice=W.hand?.level?.[0];if(choice){rf();W.choose(choice);}},
  end(win){W.events.onGameOver(win);}
@@ -344,6 +346,28 @@ try{
     await action.click();
     await c.page.locator('.pw-member.is-me .pw-state[data-state="ready"]').waitFor();
     report.partyWindowReady=true;
+    // The character window keeps 準備, for the player and for teammates.
+    const sheet=c.page.locator('#charpanel');
+    const server=battle.rooms.get(code),member=()=>[...server.members.values()].find(m=>m.profile.name===c.name);
+    const openSheet=async()=>{await c.page.locator('#town-character').click();await sheet.waitFor();};
+    const closeSheet=async()=>{await c.page.locator('#cp-back').click();await sheet.waitFor({state:'hidden'});};
+    const mine=state=>c.page.locator(`.pw-member.is-me .pw-state[data-state="${state}"]`);
+    await openSheet();await c.page.waitForTimeout(300);
+    assert.equal(member().ready,true,"opening the character window keeps the player ready");
+    await closeSheet();await c.page.waitForTimeout(300);
+    assert.equal(member().ready,true,"closing it without changes keeps the player ready");
+    // A changed look reaches the room without another tap on 準備.
+    await openSheet();await c.page.evaluate(()=>window.__partyTest.relook(7));await closeSheet();
+    for(let i=0;i<50&&!(member().profile.look.hair===7&&member().ready);i++)await c.page.waitForTimeout(100);
+    assert.equal(member().profile.look.hair,7);assert.equal(member().ready,true);
+    // A character that no longer meets the requirements cannot stay ready.
+    await openSheet();await c.page.evaluate(()=>window.__partyTest.gearGate(99999));await closeSheet();
+    await mine("waiting").waitFor({state:'attached'});assert.equal(member().ready,false);
+    await c.page.evaluate(()=>window.__partyTest.gearGate(0));
+    await openSheet();await closeSheet();await c.page.waitForTimeout(300);
+    assert.equal(member().ready,false,"closing the character window never readies a player up");
+    await action.click();await mine("ready").waitFor();
+    report.characterKeepsReady=true;
   }
   await a.page.waitForFunction(()=>!document.querySelector('[data-party-action="start"]').disabled);
   // Classic south-gate party window: roster, leader, jobs and readiness; collapsible and remembered.
@@ -466,9 +490,12 @@ try{
   }
   report.partyWindow=true;
   await observer.page.locator('#town-count').filter({hasText:'在線 5 / 南門 5 人'}).waitFor();
+  // Departing while a teammate has the character window open closes it.
+  await c.page.locator('#town-character').click();await c.page.locator('#charpanel').waitFor();
   await a.page.locator('[data-party-action="start"]').click();
   for(const person of people){await person.page.waitForFunction(()=>window.__partyTest.world()?.coop,null,{timeout:60000});await person.page.evaluate(()=>window.__partyTest.auto());}
   for(const person of people)await person.page.waitForFunction(()=>{const w=window.__partyTest.world();return w?.coop?.started&&w.coop.mates.size===2&&[...w.coop.mates.values()].every(m=>m.avatar.player);},null,{timeout:60000});
+  assert.ok(await c.page.locator('#charpanel').isHidden(),"the character window does not cover the battle");
   report.threePlayersInCombat=true;console.log("Three real game clients entered the shared battle");
   for(const person of people){
     assert.equal(await person.page.locator('#town-party-window').count(),0,"party window stays in the south gate");

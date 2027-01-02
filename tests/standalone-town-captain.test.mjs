@@ -14,7 +14,7 @@ test('captain reuses party UI, requires consent before leaving, and keeps a fres
   const dialogs=[],launches=[];let opened=0,left=0,unready=0;
   const label={classList:{add(){}},dataset:{},setAttribute(){},addEventListener(){},removeEventListener(){}};
   const lobby={keys:new Set(),center:{x:100,y:100},npcs:[],closeMenu(){},setNpcAlert(){},addNpc(id,sheet,name,action,x,y,dir,onTalk){this.npcs.push({id,sheet,name,x:x+100,y:y+100,label,onTalk});}};
-  const party={room:{code:'ABC234'},working:false,hide(){},editingCharacter(){unready++;},open(){opened++;},leave(){left++;this.room=null;return true;}};
+  const party={room:{code:'ABC234'},working:false,hide(){},cancelReady(){unready++;},open(){opened++;},leave(){left++;this.room=null;return true;}};
   const controller=mountTownCaptain({lobby,area:{spawn:{x:100,y:100},cellSize:10,nearest:(x,y)=>({x,y})},getParty:()=>party,
     showDialog:(title,html,buttons)=>dialogs.push({title,html,buttons}),optionsRoot:()=>null,onSolo:guard=>launches.push(guard)});
   controller.open();assert.equal(unready,1);dialogs.at(-1).buttons[1].run();assert.equal(opened,1);
