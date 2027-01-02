@@ -233,8 +233,7 @@ export function createPartyDirectory(ctx){
            <label for="party-invite-link">${uiText("邀請連結")}</label><input id="party-invite-link" value="${escape(url)}" readonly>
            <label for="party-current-code">${uiText("房號")}</label><input id="party-current-code" value="${escape(room.code)}" readonly>
            ${canQuick?action("quick-pvp",uiText("快速對戰")):""}</div></details>`;
-      const edit=coop.leader&&ctx.pickTrip?action("trip",uiText("選擇地圖"),"","",!coop.canPick):"";
-      const tripTools=`<div class="pd-edit">${edit}${!full?action("share",navigator.share?uiText("分享邀請"):uiText("複製邀請")):""}</div>`;
+      const tripTools=coop.leader&&ctx.pickTrip?action("trip",uiText("選擇地圖"),"pd-edit","",!coop.canPick):"";
       const rows=ordered.map(m=>{
         const armed=state.armedRemoval===m.mid;
         const remove=!m.online&&enabled&&state.canRemove
@@ -390,7 +389,7 @@ export function createPartyDirectory(ctx){
       "toggle-open":node=>{if(ctx.setOpen(!room.open,!!room.review))node.disabled=true;},
       remove:node=>ctx.removeOffline(Number(node.dataset.partyRemove)),
       trip:()=>ctx.pickTrip(),leave:ctx.leave,ready:ctx.ready,start:coop?.raid?ctx.startRaid:ctx.depart,
-      share:ctx.share,"quick-pvp":ctx.quickPvp,
+      "quick-pvp":ctx.quickPvp,
       admit:node=>{if(ctx.admit(node.dataset.admit,true))node.disabled=true;},
       deny:node=>{if(ctx.admit(node.dataset.deny,false))node.disabled=true;},
       invite:async node=>{
