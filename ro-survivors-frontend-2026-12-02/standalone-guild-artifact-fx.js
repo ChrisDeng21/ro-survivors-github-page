@@ -1,8 +1,8 @@
 // Shared by the lobby and expedition renderers. Town appearances only select
 // a visual here. The expedition gets its own authenticated artifact ID.
-import { syncGuildOutfit } from "./standalone-guild-wearables.js";
+import { canHoldGuildHammer, syncGuildOutfit } from "./standalone-guild-wearables.js";
 
-const PENDANT = 0, PROFILE = 1, CLASP = 2;
+const PENDANT = 0, PROFILE = 1, CLASP = 2, HAMMER = 3;
 const CELL = 128, ROW = 2;
 const WHITE = 0xffffff;
 
@@ -86,7 +86,7 @@ function paintNecklace(c, view) {
 
 // Draw the little sprites once. Animation only changes the quad transforms,
 // opacity and tint, even in a crowd of players with the same artifact.
-function makeAtlas({ Texture }) {
+function makeAtlas({ Texture, hammer }) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = CELL * ROW;
   const c = canvas.getContext("2d");
@@ -104,7 +104,33 @@ function makeAtlas({ Texture }) {
   }
   for (const view of [PENDANT, PROFILE, CLASP]) tile(view, () => paintNecklace(c,view));
   const texture = new Texture(canvas);
-  return { texture, destroy() { texture.dispose(); } };
+  // The front-facing blacksmith pose includes an unobstructed grip
+  // and pommel. Reuse its lightning in the last cell, without changing the
+  // weapon sheet or loading it for a scene that only displays necklaces.
+  let loading, ready = false, disposed = false;
+  async function loadHammer() {
+    let sheet;
+    try { sheet = await hammer("blacksmith","f"); } catch { return; }
+    if (!sheet || disposed) return;
+    const id = sheet.actions.ready?.dirs[0]?.[0]?.[0];
+    const frame = sheet.frames[id];
+    if (!frame) return;
+    const {x,y,w,h} = frame;
+    tile(HAMMER, () => {
+      c.imageSmoothingEnabled = false;
+      c.drawImage(sheet.canvas,x,y,w,h,(64-w)/2,(64-h)/2,w,h);
+    });
+    texture.needsUpdate = true;
+    ready = true;
+  }
+  return {
+    texture,
+    hammerReady() {
+      loading ??= loadHammer();
+      return ready;
+    },
+    destroy() { disposed = true; texture.dispose(); },
+  };
 }
 
 function makeFeatherAtlas({Texture}) {
@@ -204,7 +230,7 @@ function makeBatch(world, resources, footsteps = false) {
     material.dispose();
     atlas.destroy();
   }
-  return { center, draw, flush, destroy };
+  return { center, draw, flush, destroy, hammerReady:atlas.hammerReady };
 }
 
 // Use the neck socket of the displayed body frame. The head can turn on its
@@ -307,13 +333,27 @@ export function renderGuildArtifacts(scene, resources, ownItem, others, quality)
     const parts = scene.guildFxResources ??= resources();
     syncGuildOutfit(sprite,item,parts.hammer,parts.helmet);
     if (footsteps) drawFootsteps(scene,parts,player,now,quality);
-    if (item !== 2630 || player.dead || !player.view.visible || !player.view.alpha) return;
+    const floating = item === 1530 && !!sprite.sheets.bodyJob && !canHoldGuildHammer(sprite.sheets.bodyJob);
+    if ((!floating && item !== 2630) || player.dead || !player.view?.visible || !player.view.alpha ||
+        !sprite.visible || sprite.actionName === "dead") return;
     if (!scene.guildFx) {
       scene.guildFx = makeBatch(scene.world3d,parts);
       scene.cleanup.push(scene.guildFx.destroy);
     }
     scene.guildFx.center(player.x,player.y,player.view.groundLift);
-    drawGuildNecklace(sprite,scene.guildFx.draw,player.view.alpha);
+    if (floating) {
+      if (!scene.guildFx.hammerReady()) return;
+      // Stay on the same screen side through turns. Follow the actor origin,
+      // independent of walk frames and the equipped weapon's attack clock.
+      const phase = now * Math.PI;
+      // All floating hammers use the same height and outward grip as the
+      // bow pose, so swapping weapons cannot move or flip the hammer.
+      const height = sprite.actionName === "sit" ? 34 : 84;
+      scene.guildFx.draw(HAMMER,44,height + 4*Math.sin(phase),-50,50,
+        WHITE,player.view.alpha*sprite.alpha,27,.07*Math.cos(phase));
+    } else {
+      drawGuildNecklace(sprite,scene.guildFx.draw,player.view.alpha);
+    }
   }
   if (others) for (const peer of others.values()) {
     // Battle rosters carry verified costumes outside the player-supplied look.

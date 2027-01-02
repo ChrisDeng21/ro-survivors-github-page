@@ -380,7 +380,11 @@ async function device(url, viewport, hasTouch=false) {
         ]) {
           const sheets=await Ta(job,{gender,hair:1,hairColor:0,cloth:0},{weapon});
           const sprite=new ce.player.sprite.constructor(sheets);
-          const scene={player:{sprite}};
+          let mesh;
+          const world3d={shared:ce.world3d.shared,heightAt:()=>0,scene:{
+            add(m){mesh=m;},remove(m){if(mesh===m) mesh=undefined;},
+          }};
+          const scene={world3d,cleanup:[],player:{x:0,y:0,sprite,view:{visible:true,alpha:1}}};
           const layer=sprite.sprites.get("weapon");
           sprite.play("ready");
           const original=layer.texture;
@@ -402,12 +406,25 @@ async function device(url, viewport, hasTouch=false) {
               sprite.refresh();
               return layer.visible && hammer.textures.includes(layer.texture);
             });
-            if (!swing) throw Error(job+" missing swing");
+            if (!swing || mesh) throw Error(job+" expected only the held hammer");
+          } else {
+            const deadline=performance.now()+5000;
+            while (!mesh?.visible && performance.now()<deadline) {
+              await new Promise(requestAnimationFrame);
+              renderGuildArtifacts(scene,guildFxResources,1530);
+            }
+            if (!mesh?.visible || mesh.geometry.drawRange.count!==6) throw Error(job+" missing floating hammer");
+            const canvas=mesh.material.uniforms.atlas.value.image;
+            const pixels=canvas.getContext("2d").getImageData(128,128,128,128).data;
+            if (!pixels.some((v,i)=>i%4===3 && v)) throw Error(job+" empty hammer tile");
           }
           sprite.dir=0;
           sprite.play("ready",true,true);
           renderGuildArtifacts(scene,guildFxResources,undefined);
           if (sprite.sheets!==sheets || !layer.visible || layer.texture!==original) throw Error(job+" return");
+          if (mesh?.visible) throw Error(job+" floating hammer after return");
+          for (const dispose of scene.cleanup) dispose();
+          if (mesh) throw Error(job+" leaked hammer mesh");
           result[job]=!!hammer;
           sprite.destroy({children:true});
         }

@@ -308,6 +308,73 @@ test("hammer costumes cover exactly the three job families with native sheets, i
   }
 });
 
+test("rented hammers float beside non-wielders without taking over the weapon layer",()=>{
+  const makePlayer=x=>({
+    x,y:26,view:{visible:true,alpha:.8,groundLift:2},
+    sprite:{sheets:{bodyJob:"archer",weapon:{}},visible:true,alpha:.5,dir:1,actionName:"ready"},
+  });
+  const player=makePlayer(31), other=makePlayer(54);
+  const weapon=player.sprite.sheets.weapon;
+  const peers=new Map([["guest",{player:other,look:{}}]]);
+  let loaded=false;
+  const draws=[];
+  const scene={player,guildExpedition:true,time:0,guildFx:{
+    hammerReady:()=>loaded, center(x,y,lift){this.position=[x,y,lift];},
+    draw(tile,x,y,w,h,color,alpha){draws.push({position:this.position,x,y,w,h,alpha});},flush(){},
+  }};
+  function frame(item) {
+    draws.length=0;
+    renderGuildArtifacts(scene,()=>({}),item,peers);
+    assert.equal(player.sprite.sheets.weapon,weapon);
+    assert.equal(player.sprite.guildOutfit,undefined);
+    return draws.length;
+  }
+  assert.equal(frame(1530),0); // no placeholder while loading
+  loaded=true;
+  assert.equal(frame(),0); // recalled before the texture arrived
+  assert.equal(frame(1530),1);
+  const start=draws[0];
+  assert.deepEqual(start.position,[31,26,2]);
+  assert.equal(start.alpha,.4);
+  assert.deepEqual([start.x,start.y,start.w,start.h],[44,84,-50,50]);
+  // A wizard and a bow user share the same height and grip orientation.
+  player.sprite.sheets.weaponType="활";
+  assert.equal(frame(1530),1);
+  assert.deepEqual(draws[0],start);
+  other.sprite.sheets.bodyJob="wizard";
+  peers.get("guest").look.artifact=1530;
+  assert.equal(frame(1530),2);
+  assert.deepEqual(draws[0],{...start,position:[54,26,2]});
+  delete peers.get("guest").look.artifact;
+  player.x+=20;
+  player.sprite.dir=7;
+  player.sprite.actionName="attack2";
+  scene.time=.5;
+  assert.equal(frame(1530),1);
+  assert.deepEqual(draws[0].position,[51,26,2]);
+  assert.equal(draws[0].x,start.x);
+  assert.ok(draws[0].y>start.y);
+  player.sprite.actionName="sit";
+  assert.equal(frame(1530),1);
+  assert.ok(draws[0].y<start.y);
+  peers.get("guest").look.artifact=1530;
+  assert.equal(frame(1530),2);
+  assert.equal(frame(),1);
+  assert.deepEqual(draws[0].position,[54,26,2]);
+  other.view.visible=false;
+  assert.equal(frame(),0);
+  other.view.visible=true;
+  other.dead=true;
+  assert.equal(frame(),0);
+  other.dead=false;
+  peers.set("guest",{avatar:{player:other},look:{artifact:1530}});
+  assert.equal(frame(),0);
+  peers.get("guest").artifact=1530;
+  assert.equal(frame(),1);
+  other.sprite.actionName="dead";
+  assert.equal(frame(),0);
+});
+
 test("recall or change of job prevents a late hammer load from replacing the equipped weapon",async()=>{
   const sheets={bodyJob:"acolyte",gender:"f",weapon:{}};
   let resolve, refreshed=0;
