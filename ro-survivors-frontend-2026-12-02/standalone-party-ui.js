@@ -278,7 +278,7 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     // Public rooms use the destination's limit. Private groups can gather for
     // a raid before selecting a destination.
     enter:options=>enter({...options,seats:options.open||options.listingId?0:RAID_LIMIT}),
-    leave:leaveParty,depart,share:shareInvitation,quickPvp:chooseQuickPvp,
+    leave:leaveParty,depart,quickPvp:chooseQuickPvp,
     startRaid:()=>client?.start(),setTank:value=>{raidTank=value;},
     pickTrip:chooseTrip?()=>pickTrip(true):null,
     clearMessage:()=>{error=notice="";},
